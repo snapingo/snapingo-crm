@@ -42,6 +42,18 @@ export default function BulkAssignBar({ staff }: { staff: { id: string; name: st
     return () => document.removeEventListener("change", update);
   }, []);
 
+  // After a result comes back, clear every tick (and the header box) so the bar and the table agree again.
+  useEffect(() => {
+    if (!state) return;
+    document.querySelectorAll<HTMLInputElement>(ALL).forEach((box) => {
+      box.checked = false;
+    });
+    const header = document.querySelector<HTMLInputElement>('input[aria-label="Select all leads on this page"]');
+    if (header) header.checked = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mirrors the DOM ticks that were just cleared
+    setCount(0);
+  }, [state]);
+
   return (
     <form
       id={BULK_FORM_ID}
