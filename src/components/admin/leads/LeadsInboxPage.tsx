@@ -14,6 +14,7 @@ import {
   AutoFilterToggle,
 } from "@/components/admin/AutoFilter";
 import Pagination, { PAGE_SIZE } from "@/components/admin/Pagination";
+import BulkAssignBar, { BULK_FORM_ID, SelectAllLeads } from "@/components/admin/leads/BulkAssignBar";
 import { getSession } from "@/lib/dal";
 import { leadScope } from "@/lib/leads";
 import { leadQueues, parseQueue, queueWhere } from "@/lib/leadQueues";
@@ -132,6 +133,16 @@ export default async function LeadsInboxPage({
       : Promise.all(leadQueues.map((qu) => db.lead.count({ where: { AND: [scope, queueWhere(qu.id, now)] } }))),
   ]);
 
+  // Admins can tick leads and give them to someone (see bulkAssignLeadsAction).
+  const isAdmin = session?.role === "ADMIN";
+  const assignable = isAdmin
+    ? await db.staffUser.findMany({
+        where: { role: "STAFF", isActive: true, jobRole: { not: null } },
+        select: { id: true, name: true, jobRole: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
+
   const hasFilters = Boolean(
     params.source || params.status || q || params.destination || params.from || params.to || params.favorite || queue
   );
@@ -233,10 +244,19 @@ export default async function LeadsInboxPage({
         <AutoFilterClear show={hasFilters} />
       </div>
 
+      {isAdmin && leads.length > 0 && (
+        <BulkAssignBar staff={assignable.map((a) => ({ id: a.id, name: a.name, role: jobRoleLabels[a.jobRole!] }))} />
+      )}
+
       <div className="mt-6 overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-sm">
         <table className="w-full min-w-[780px] text-left text-sm">
           <thead>
             <tr className="border-b border-ink-100 text-xs font-bold uppercase tracking-wide text-ink-500">
+              {isAdmin && (
+                <th className="px-3 py-3">
+                  <SelectAllLeads />
+                </th>
+              )}
               <th className="px-3 py-3"></th>
               <th className="px-4 py-3">Lead</th>
               <th className="px-4 py-3">Source</th>
@@ -252,6 +272,18 @@ export default async function LeadsInboxPage({
                 {/* The name link stretches over the whole row (after:inset-0),
                     so a click anywhere opens the lead; the favourite star sits
                     above it (relative z-10) and keeps its own click. */}
+                {isAdmin && (
+                  <td className="relative z-10 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      name="leadId"
+                      value={lead.id}
+                      form={BULK_FORM_ID}
+                      aria-label={`Select ${lead.name || lead.phone || "this lead"}`}
+                      className="h-4 w-4 rounded border-ink-300 text-brand-600"
+                    />
+                  </td>
+                )}
                 <td className="relative z-10 px-3 py-3">
                   <LeadFavoriteButton leadId={lead.id} isFavorite={lead.isFavorite} variant="icon" />
                 </td>
@@ -278,7 +310,7 @@ export default async function LeadsInboxPage({
             ))}
             {leads.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-sm text-ink-500">
+                <td colSpan={isAdmin ? 8 : 7} className="px-4 py-10 text-center text-sm text-ink-500">
                   No leads match these filters.
                 </td>
               </tr>
