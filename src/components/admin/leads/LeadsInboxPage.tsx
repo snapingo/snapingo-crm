@@ -16,6 +16,7 @@ import {
 import Pagination, { PAGE_SIZE } from "@/components/admin/Pagination";
 import { getSession } from "@/lib/dal";
 import { leadScope } from "@/lib/leads";
+import { leadQueues, parseQueue, queueWhere } from "@/lib/leadQueues";
 
 export type LeadsSearchParams = {
   source?: string;
@@ -25,6 +26,7 @@ export type LeadsSearchParams = {
   from?: string;
   to?: string;
   favorite?: string;
+  queue?: string;
   page?: string;
 };
 
@@ -95,10 +97,15 @@ export default async function LeadsInboxPage({
   if (validFrom) conditions.push({ endDate: { gte: validFrom } });
   if (validTo) conditions.push({ startDate: { lte: validTo } });
   if (q) conditions.push(searchFilter(q));
+  // Queues are the inbox's saved views. The Converted / Cancelled pages are
+  // already pinned to one outcome, so they don't offer them.
+  const now = new Date();
+  const queue = fixedStatus ? undefined : parseQueue(params.queue);
+  if (queue) conditions.push(queueWhere(queue, now));
 
   const where: Prisma.LeadWhereInput = conditions.length ? { AND: conditions } : {};
 
-  const [total, leads, destinations] = await Promise.all([
+  const [total, leads, destinations, queueCounts] = await Promise.all([
     db.lead.count({ where }),
     db.lead.findMany({
       where,
@@ -118,11 +125,39 @@ export default async function LeadsInboxPage({
       orderBy: { destinationName: "asc" },
       take: 200,
     }),
+    // How many leads sit in each queue (within what this user may see), for
+    // the numbers on the tabs. Skipped where queues aren't shown.
+    fixedStatus
+      ? Promise.resolve([] as number[])
+      : Promise.all(leadQueues.map((qu) => db.lead.count({ where: { AND: [scope, queueWhere(qu.id, now)] } }))),
   ]);
 
   const hasFilters = Boolean(
-    params.source || params.status || q || params.destination || params.from || params.to || params.favorite
+    params.source || params.status || q || params.destination || params.from || params.to || params.favorite || queue
   );
+
+  // A queue tab keeps the other filters the user has set and starts at page 1.
+  const queueHref = (id: string | undefined) => {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries({
+      source: params.source,
+      status: params.status,
+      q,
+      destination: params.destination,
+      from: params.from,
+      to: params.to,
+      favorite: params.favorite,
+      queue: id,
+    })) {
+      if (value) next.set(key, value);
+    }
+    const qs = next.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  };
+  const tabClass = (active: boolean) =>
+    `flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+      active ? "bg-brand-50 text-brand-700" : "text-ink-600 hover:bg-ink-50"
+    }`;
 
   return (
     <div>
@@ -130,6 +165,20 @@ export default async function LeadsInboxPage({
       <p className="mt-1 text-sm text-ink-500">
         {subtitle ?? `${total} lead${total === 1 ? "" : "s"}`}
       </p>
+
+      {!fixedStatus && (
+        <div className="mt-4 flex flex-wrap gap-1">
+          <Link href={queueHref(undefined)} className={tabClass(!queue)}>
+            All
+          </Link>
+          {leadQueues.map((qu, i) => (
+            <Link key={qu.id} href={queueHref(qu.id)} title={qu.hint} className={tabClass(queue === qu.id)}>
+              {qu.label}
+              <span className="rounded-full bg-ink-100 px-1.5 text-[11px] font-bold text-ink-600">{queueCounts[i]}</span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <AutoSearchInput placeholder="Search Trip ID, name, phone or email..." />
@@ -248,6 +297,7 @@ export default async function LeadsInboxPage({
           from: params.from,
           to: params.to,
           favorite: params.favorite,
+          queue,
         }}
         page={page}
         total={total}
