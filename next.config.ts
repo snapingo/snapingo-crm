@@ -57,8 +57,9 @@ const nextConfig: NextConfig = {
           // Never leak the full referring URL (which can carry lead IDs/query
           // params) to third-party links; still allow it same-origin.
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          // Explicitly deny browser features this site never uses.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Explicitly deny browser features this site never uses. Location is
+          // allowed for this site only: attendance check-in reads the device position.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
         ],
       },
     ];
