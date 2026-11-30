@@ -62,6 +62,7 @@ model StaffUser {
   assignedLeads       Lead[]               @relation("AssignedTo")
   followUpsCreated    LeadFollowUp[]       @relation("FollowUpCreatedBy")
   passwordResetTokens PasswordResetToken[]
+  callLogs            CallLog[]
   leadNotes           LeadNote[]
   bookings            Booking[]            @relation("BookingCreatedBy")
   deletedBookings     Booking[]            @relation("BookingDeletedBy")
@@ -182,6 +183,7 @@ model Lead {
 
   // Scheduled follow-ups ("call back Friday about the Bali quote").
   followUps LeadFollowUp[]
+  callLogs  CallLog[]
 
   // Free text
   message String?
@@ -316,6 +318,44 @@ model PasswordResetToken {
 
   @@index([staffUserId, createdAt])
   @@index([requestedIp, createdAt])
+}
+
+// Calls made or received from a staff member's own phone. The CRM cannot see
+// those, so the person writes down the result after the call (the same way the
+// reference CRM handles calls with no calling provider). These rows are what
+// "calls today" and the call reports count.
+enum CallDirection {
+  OUTGOING
+  INCOMING
+}
+
+enum CallOutcome {
+  CONNECTED
+  NOT_PICKED
+  BUSY
+  SWITCHED_OFF
+  MISSED
+}
+
+model CallLog {
+  id           String        @id @default(cuid())
+  lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  leadId       String?
+  user         StaffUser     @relation(fields: [userId], references: [id])
+  userId       String
+  direction    CallDirection
+  // The other person's number as the staff member saw it (digits, maybe a leading +).
+  counterparty String
+  outcome      CallOutcome
+  // Talk time. Only set when the call connected.
+  durationSec  Int?
+  startedAt    DateTime
+  note         String?
+  createdAt    DateTime      @default(now())
+
+  @@index([userId, startedAt])
+  @@index([leadId, startedAt])
+  @@index([startedAt])
 }
 
 model LeadActivity {

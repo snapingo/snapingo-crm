@@ -42,6 +42,7 @@ const staffFeatureRoutes: { prefix: string; feature: StaffFeature }[] = [
   { prefix: "/api/admin/leads/export", feature: "leads" },
   { prefix: "/staff/leads", feature: "leads" },
   { prefix: "/staff/follow-ups", feature: "leads" },
+  { prefix: "/staff/calls", feature: "leads" },
   { prefix: "/staff/activities", feature: "leadActivities" },
   { prefix: "/staff/bookings", feature: "bookings" },
   { prefix: "/staff/trips", feature: "completeTrips" },

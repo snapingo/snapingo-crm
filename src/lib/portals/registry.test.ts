@@ -45,6 +45,7 @@ describe("Admin portal sidebar", () => {
         items: [
           "Leads | /admin/leads",
           "Follow-ups | /admin/follow-ups",
+          "Calls | /admin/calls",
           "Lead Activities | /admin/activities",
           "Converted Leads | /admin/leads-converted",
           "Cancelled Leads | /admin/leads-cancelled",
@@ -81,6 +82,7 @@ describe("Sales portal sidebar", () => {
   const leadsBookingsAll = [
     "Leads | /staff/leads",
     "Follow-ups | /staff/follow-ups",
+    "Calls | /staff/calls",
     "Lead Activities | /staff/activities",
     "Converted Leads | /staff/leads-converted",
     "Cancelled Leads | /staff/leads-cancelled",
@@ -126,6 +128,7 @@ describe("Sales portal sidebar", () => {
         items: [
           "Leads | /staff/leads",
     "Follow-ups | /staff/follow-ups",
+    "Calls | /staff/calls",
           "Lead Activities | /staff/activities",
           "Converted Leads | /staff/leads-converted",
           "Cancelled Leads | /staff/leads-cancelled",
@@ -152,6 +155,7 @@ describe("Sales portal sidebar", () => {
         items: [
           "Leads | /staff/leads",
     "Follow-ups | /staff/follow-ups",
+    "Calls | /staff/calls",
           "Lead Activities | /staff/activities",
           "Converted Leads | /staff/leads-converted",
           "Cancelled Leads | /staff/leads-cancelled",

@@ -21,6 +21,7 @@ import LeadFavoriteButton from "@/components/admin/leads/LeadFavoriteButton";
 import LeadNoteForm from "@/components/admin/leads/LeadNoteForm";
 import LeadEditForm from "@/components/admin/leads/LeadEditForm";
 import FollowUpPanel from "@/components/admin/followups/FollowUpPanel";
+import CallsPanel from "@/components/admin/calls/CallsPanel";
 
 const fmtDate = (d: Date) =>
   d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -221,6 +222,7 @@ export default async function LeadDetailView({ basePath, leadId }: { basePath: s
       )}
 
       <FollowUpPanel leadId={lead.id} />
+      <CallsPanel leadId={lead.id} />
 
       {/* Details and notes share one card, side by side, split by a divider
           (stacked on narrow screens). */}

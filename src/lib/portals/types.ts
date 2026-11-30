@@ -37,7 +37,8 @@ export type IconName =
   | "settings"
   | "layers"
   | "crown"
-  | "alarm-clock";
+  | "alarm-clock"
+  | "phone";
 
 // Live numbers a module can show as a badge. A portal's layout supplies the
 // values (it's the one place that knows what the signed-in user may count).
