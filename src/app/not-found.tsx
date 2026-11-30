@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Compass, Home, MapPinned } from "lucide-react";
-import { hotDealsLink } from "@/data/site";
+import { Compass, Home } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Page Not Found | Snapingo",
-  description: "The page you're looking for doesn't exist. Explore Snapingo's tour packages, destinations and travel services instead.",
-  robots: { index: false, follow: true },
+  title: "Page Not Found | Snapingo CRM",
+  robots: { index: false, follow: false },
 };
 
 export default function NotFound() {
@@ -18,27 +16,17 @@ export default function NotFound() {
             <Compass className="h-10 w-10 text-brand-600" />
           </div>
           <p className="mt-6 font-heading text-6xl font-extrabold text-brand-600">404</p>
-          <h1 className="mt-3 font-heading text-2xl font-bold text-ink-900 sm:text-3xl">
-            Looks like you&apos;ve wandered off the map
-          </h1>
+          <h1 className="mt-3 font-heading text-2xl font-bold text-ink-900 sm:text-3xl">Page not found</h1>
           <p className="mt-3 text-base text-ink-900">
-            The page you&apos;re looking for doesn&apos;t exist or may have moved. Let&apos;s get
-            you back to planning your next trip.
+            This page doesn&apos;t exist or may have moved. Head back and pick up where you left off.
           </p>
-          <div className="mx-auto mt-8 flex w-max flex-col gap-3 sm:flex-row">
+          <div className="mx-auto mt-8 flex w-max">
             <Link
               href="/"
               className="flex items-center justify-center gap-2 rounded-full bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:-translate-y-0.5 hover:bg-brand-700"
             >
               <Home className="h-4 w-4" />
-              Back to Home
-            </Link>
-            <Link
-              href={hotDealsLink.href}
-              className="flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-ink-900 shadow-sm ring-1 ring-ink-200 transition hover:-translate-y-0.5"
-            >
-              <MapPinned className="h-4 w-4" />
-              Browse Packages
+              Back to CRM
             </Link>
           </div>
         </div>
