@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { pickEmailProvider, sendViaBrevo } from "@/lib/emailProviders";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { siteConfig } from "@/lib/siteConfig";
@@ -33,8 +34,10 @@ export type SendEmailInput = {
 
 export type SendEmailResult = { ok: true } | { ok: false; error: string };
 
+// Brevo (BREVO_API_KEY) is used when set; Resend (RESEND_API_KEY) remains the
+// fallback. See pickEmailProvider.
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY);
+  return pickEmailProvider(process.env) !== null;
 }
 
 /**
@@ -46,13 +49,13 @@ export function looksLikeEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
 }
 
-async function fromHeader(): Promise<{ from: string; replyTo: string | undefined }> {
+async function fromHeader(): Promise<{ from: string; name: string; address: string; replyTo: string | undefined }> {
   const settings = await getSettings();
   const name = settings.email_from_name || siteConfig.name;
   const address = settings.email_from_address;
   const replyTo = settings.email_reply_to || undefined;
 
-  return { from: `${name} <${address}>`, replyTo };
+  return { from: `${name} <${address}>`, name, address, replyTo };
 }
 
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
@@ -71,7 +74,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     return { ok: false, error: "That doesn't look like a valid email address." };
   }
 
-  const { from, replyTo } = await fromHeader();
+  const { from, name, address, replyTo } = await fromHeader();
   if (!from.includes("@")) {
     return {
       ok: false,
@@ -80,6 +83,24 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 
   try {
+    if (pickEmailProvider(process.env) === "brevo") {
+      const result = await sendViaBrevo(process.env.BREVO_API_KEY!.trim(), {
+        senderName: name,
+        senderAddress: address,
+        replyTo,
+        to,
+        subject,
+        html,
+        attachments,
+      });
+      if (!result.ok) {
+        await log("FAILED", result.error);
+        return result;
+      }
+      await log("SENT");
+      return { ok: true };
+    }
+
     const resend = new Resend(process.env.RESEND_API_KEY);
     const { error } = await resend.emails.send({
       from,
