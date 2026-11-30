@@ -1,5 +1,6 @@
 import {
   Activity,
+  AlarmClock,
   Award,
   BarChart3,
   BedDouble,
@@ -65,4 +66,5 @@ export const iconMap: Record<IconName, LucideIcon> = {
   settings: Settings,
   layers: Layers,
   crown: Crown,
+  "alarm-clock": AlarmClock,
 };

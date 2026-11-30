@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { requireSession } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { leadScope } from "@/lib/leads";
+import { countFollowUpsDue } from "@/lib/followUpQueries";
 import { hasFeature, type StaffFeature } from "@/lib/permissions";
 import { getRolePermissions } from "@/lib/rolePermissions";
 import PanelShell from "@/components/admin/PanelShell";
@@ -37,6 +38,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     ? await db.lead.count({ where: { ...leadScope(session), status: "NEW" } }).catch(() => 0)
     : 0;
 
+  const followUpsDue = can("leads") ? await countFollowUpsDue(session).catch(() => 0) : 0;
   const portal = getPortal("sales");
 
   return (
@@ -44,7 +46,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
       rootHref={portal.basePath}
-      sections={buildNav(portal, { can, badges: { newLeads: newLeadCount } })}
+      sections={buildNav(portal, { can, badges: { newLeads: newLeadCount, followUpsDue } })}
       switcher={switcherLinks("sales", { role: session.role as "ADMIN" | "STAFF", superAdmin: session.superAdmin })}
     >
       {children}

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/dal";
 import { db } from "@/lib/db";
+import { countFollowUpsDue } from "@/lib/followUpQueries";
 import PanelShell from "@/components/admin/PanelShell";
 import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
@@ -18,6 +19,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   // Only the sidebar's badge: if the database can't answer this one count
   // (after the retries in db.ts), the page still opens, without the number.
   const newLeadCount = await db.lead.count({ where: { status: "NEW" } }).catch(() => 0);
+  const followUpsDue = await countFollowUpsDue(session).catch(() => 0);
   const portal = getPortal("admin");
 
   return (
@@ -25,7 +27,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
       rootHref={portal.basePath}
-      sections={buildNav(portal, { badges: { newLeads: newLeadCount } })}
+      sections={buildNav(portal, { badges: { newLeads: newLeadCount, followUpsDue } })}
       switcher={switcherLinks("admin", { role: session.role as "ADMIN" | "STAFF", superAdmin: session.superAdmin })}
     >
       {children}

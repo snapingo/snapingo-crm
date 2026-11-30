@@ -36,6 +36,7 @@ export const navModules: NavModule[] = [
 
   // Leads & bookings
   { id: "leads", label: "Leads", icon: "inbox", path: "/leads", feature: "leads", badge: "newLeads" },
+  { id: "follow-ups", label: "Follow-ups", icon: "alarm-clock", path: "/follow-ups", feature: "leads", badge: "followUpsDue" },
   { id: "lead-activities", label: "Lead Activities", icon: "activity", path: "/activities", feature: "leadActivities" },
   { id: "leads-converted", label: "Converted Leads", icon: "check-circle", path: "/leads-converted", feature: "leads" },
   { id: "leads-cancelled", label: "Cancelled Leads", icon: "x-circle", path: "/leads-cancelled", feature: "leads" },
@@ -84,6 +85,7 @@ export const portals: Portal[] = [
         heading: "Leads & Bookings",
         moduleIds: [
           "leads",
+          "follow-ups",
           "lead-activities",
           "leads-converted",
           "leads-cancelled",
@@ -150,6 +152,7 @@ export const portals: Portal[] = [
         heading: "Leads & Bookings",
         moduleIds: [
           "leads",
+          "follow-ups",
           "lead-activities",
           "leads-converted",
           "leads-cancelled",
