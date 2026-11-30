@@ -38,6 +38,7 @@ export const navModules: NavModule[] = [
   { id: "leads", label: "Leads", icon: "inbox", path: "/leads", feature: "leads", badge: "newLeads" },
   { id: "follow-ups", label: "Follow-ups", icon: "alarm-clock", path: "/follow-ups", feature: "leads", badge: "followUpsDue" },
   { id: "calls", label: "Calls", icon: "phone", path: "/calls", feature: "leads" },
+  { id: "attendance", label: "Attendance", icon: "clock", path: "/attendance" },
   { id: "lead-activities", label: "Lead Activities", icon: "activity", path: "/activities", feature: "leadActivities" },
   { id: "leads-converted", label: "Converted Leads", icon: "check-circle", path: "/leads-converted", feature: "leads" },
   { id: "leads-cancelled", label: "Cancelled Leads", icon: "x-circle", path: "/leads-cancelled", feature: "leads" },
@@ -69,6 +70,8 @@ export const navModules: NavModule[] = [
   // Super Admin portal
   { id: "sa-portals", label: "Portals & Modules", icon: "layers", path: "/portals" },
   { id: "sa-staff", label: "Staff Accounts", icon: "users", path: "", absolutePath: "/admin/team" },
+  { id: "sa-attendance", label: "Team Attendance", icon: "user-check", path: "/attendance", badge: "approvalsPending" },
+  { id: "sa-holidays", label: "Holidays", icon: "calendar-off", path: "/holidays" },
   { id: "sa-access", label: "Staff Access", icon: "shield-check", path: "", absolutePath: "/admin/permissions" },
 ];
 
@@ -121,7 +124,7 @@ export const portals: Portal[] = [
         heading: "Reference",
         moduleIds: ["ref-packages", "ref-destinations", "ref-hotels", "ref-flights"],
       },
-      { id: "account", moduleIds: ["settings"] },
+      { id: "account", moduleIds: ["attendance", "settings"] },
     ],
   },
   {
@@ -169,7 +172,7 @@ export const portals: Portal[] = [
         ],
       },
       { id: "insights", heading: "Insights", moduleIds: ["reports", "call-export", "performance"] },
-      { id: "administration", heading: "Admin", moduleIds: ["team", "permissions", "settings"] },
+      { id: "administration", heading: "Admin", moduleIds: ["team", "permissions", "attendance", "settings"] },
     ],
   },
   {
@@ -182,6 +185,7 @@ export const portals: Portal[] = [
       { id: "home", moduleIds: ["dashboard"] },
       { id: "platform", heading: "Platform", moduleIds: ["sa-portals"] },
       { id: "people", heading: "People & Access", moduleIds: ["sa-staff", "sa-access"] },
+      { id: "attendance", heading: "Attendance", moduleIds: ["sa-attendance", "sa-holidays"] },
     ],
   },
 ];

@@ -17,8 +17,8 @@ const cell = (v: unknown): string => {
   return String(v).trim();
 };
 
-/** Reads an uploaded .xlsx or CSV into text cells. The kind comes from the file's bytes, not its name. */
-export async function readLeadTable(data: Buffer): Promise<Table> {
+/** The raw rows of an uploaded .xlsx or CSV, as text. Shared by every importer. */
+export async function readGrid(data: Buffer, prefer: (row: string[]) => boolean = () => false): Promise<string[][]> {
   let grid: string[][];
   if (startsWith(data, ZIP)) {
     let sheets: { sheet: string; data: unknown[][] }[];
@@ -30,7 +30,7 @@ export async function readLeadTable(data: Buffer): Promise<Table> {
     const grids = sheets.map((s) => s.data.map((r) => r.map(cell)));
     // The leads are not always on the first sheet: take the first one with a heading row and data under it.
     grid =
-      grids.find((g) => g.findIndex((r) => looksLikeHeader(r)) >= 0 && g.length > 1) ??
+      grids.find((g) => g.findIndex((r) => prefer(r)) >= 0 && g.length > 1) ??
       grids.find((g) => g.some((r) => r.some((c) => c !== ""))) ??
       [];
   } else if (startsWith(data, OLE)) {
@@ -53,6 +53,12 @@ export async function readLeadTable(data: Buffer): Promise<Table> {
     }
   }
 
+  return grid;
+}
+
+/** Reads a leads spreadsheet: finds the heading row (the one naming a phone column) and the rows under it. */
+export async function readLeadTable(data: Buffer): Promise<Table> {
+  const grid = await readGrid(data, looksLikeHeader);
   const filled = (row: string[]) => row.some((c) => c !== "");
   let start = grid.findIndex(filled);
   if (start < 0) throw new ImportFileError("The file has no data.");

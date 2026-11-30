@@ -38,11 +38,14 @@ export type IconName =
   | "layers"
   | "crown"
   | "alarm-clock"
-  | "phone";
+  | "phone"
+  | "clock"
+  | "calendar-off"
+  | "user-check";
 
 // Live numbers a module can show as a badge. A portal's layout supplies the
 // values (it's the one place that knows what the signed-in user may count).
-export type BadgeKey = "newLeads" | "followUpsDue";
+export type BadgeKey = "newLeads" | "followUpsDue" | "approvalsPending";
 
 export type NavModule = {
   /** Unique across the whole registry. Stable: other code may refer to it. */

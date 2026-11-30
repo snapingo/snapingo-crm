@@ -199,3 +199,20 @@ export function loginInfoEmail(input: {
   );
   return { subject: `Your ${siteConfig.name} CRM login`, html };
 }
+
+/** Tells a Super Admin that someone is waiting for a decision (work-from-home sign-in or leave). */
+export function approvalRequestEmail(input: { to: string; person: string; what: string; detail: string; link: string }): {
+  subject: string;
+  html: string;
+} {
+  const html = layout(
+    input.what,
+    [
+      paragraphs([`Hi ${esc(input.to)},`]),
+      paragraphs([`<strong>${esc(input.person)}</strong> is waiting for your decision: ${esc(input.what.toLowerCase())}.`, esc(input.detail)]),
+      button(input.link, "Open and decide"),
+      linkFallback(input.link),
+    ].join("")
+  );
+  return { subject: `${input.person}: ${input.what}`, html };
+}

@@ -2,6 +2,9 @@ import {
   Activity,
   AlarmClock,
   Phone,
+  Clock,
+  CalendarOff,
+  UserCheck,
   Award,
   BarChart3,
   BedDouble,
@@ -69,4 +72,7 @@ export const iconMap: Record<IconName, LucideIcon> = {
   crown: Crown,
   "alarm-clock": AlarmClock,
   phone: Phone,
+  clock: Clock,
+  "calendar-off": CalendarOff,
+  "user-check": UserCheck,
 };

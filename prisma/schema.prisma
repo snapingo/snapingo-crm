@@ -40,38 +40,43 @@ enum StaffJobRole {
 }
 
 model StaffUser {
-  id                  String               @id @default(cuid())
+  id                  String                @id @default(cuid())
   name                String
-  email               String               @unique
+  email               String                @unique
   passwordHash        String
-  role                StaffRole            @default(STAFF)
+  role                StaffRole             @default(STAFF)
   jobRole             StaffJobRole?
   // Super Admin = an ADMIN account that may also open the /super-admin
   // portal. A flag instead of a new StaffRole value on purpose: every
   // existing ADMIN check keeps working untouched, and the website project
   // (whose generated client doesn't know this column) is unaffected by it.
-  isSuperAdmin        Boolean              @default(false)
-  isActive            Boolean              @default(true)
+  isSuperAdmin        Boolean               @default(false)
+  isActive            Boolean               @default(true)
   // Brute-force lockout: failedLoginAttempts resets to 0 on any successful
   // login; hitting the threshold in src/lib/actions/auth.ts sets lockedUntil
   // instead of letting the counter grow unbounded.
-  failedLoginAttempts Int                  @default(0)
+  failedLoginAttempts Int                   @default(0)
   lockedUntil         DateTime?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  assignedLeads       Lead[]               @relation("AssignedTo")
-  followUpsCreated    LeadFollowUp[]       @relation("FollowUpCreatedBy")
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  assignedLeads       Lead[]                @relation("AssignedTo")
+  followUpsCreated    LeadFollowUp[]        @relation("FollowUpCreatedBy")
   passwordResetTokens PasswordResetToken[]
   callLogs            CallLog[]
+  attendance          Attendance[]
+  remoteRequests      RemoteSigninRequest[] @relation("RemoteRequestUser")
+  remoteDecided       RemoteSigninRequest[] @relation("RemoteRequestDecider")
+  leaveRequests       LeaveRequest[]        @relation("LeaveUser")
+  leaveDecided        LeaveRequest[]        @relation("LeaveDecider")
   leadNotes           LeadNote[]
-  bookings            Booking[]            @relation("BookingCreatedBy")
-  deletedBookings     Booking[]            @relation("BookingDeletedBy")
-  customPackages      CustomPackage[]      @relation("CustomPackageCreatedBy")
-  deletedPackages     CustomPackage[]      @relation("CustomPackageDeletedBy")
-  invoices            Invoice[]            @relation("InvoiceCreatedBy")
-  vouchers            BookingVoucher[]     @relation("VoucherUploadedBy")
-  emails              EmailLog[]           @relation("EmailSentBy")
-  payments            Payment[]            @relation("PaymentRecordedBy")
+  bookings            Booking[]             @relation("BookingCreatedBy")
+  deletedBookings     Booking[]             @relation("BookingDeletedBy")
+  customPackages      CustomPackage[]       @relation("CustomPackageCreatedBy")
+  deletedPackages     CustomPackage[]       @relation("CustomPackageDeletedBy")
+  invoices            Invoice[]             @relation("InvoiceCreatedBy")
+  vouchers            BookingVoucher[]      @relation("VoucherUploadedBy")
+  emails              EmailLog[]            @relation("EmailSentBy")
+  payments            Payment[]             @relation("PaymentRecordedBy")
   notifications       Notification[]
 }
 
@@ -1009,4 +1014,115 @@ model Usp {
   title String
   desc  String
   order Int    @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Attendance. Days are India-time calendar dates (@db.Date); times are
+// instants. One settings row ("default") holds the shift and the office.
+// ---------------------------------------------------------------------------
+
+enum AttendanceMethod {
+  OFFICE_CHECK
+  REMOTE_APPROVED
+  SELF_CHECK_IN
+}
+
+enum RequestState {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+model AttendanceSetting {
+  id                   String   @id @default("default")
+  // "HH:MM" in India time. Null until a Super Admin sets them: nobody is
+  // marked late (or absent by shift) on a guess.
+  shiftStart           String?
+  shiftEnd             String?
+  graceMinutes         Int      @default(15)
+  halfDayBelowHours    Float    @default(4)
+  // 0 = Sunday ... 6 = Saturday
+  weeklyOffDays        Int[]    @default([0])
+  officeName           String   @default("Snapingo office")
+  officeAddress        String   @default("NX One, Techzone 4, Tower 4, Office 710")
+  // Set from "Use my current location" while standing in the office.
+  officeLat            Float?
+  officeLng            Float?
+  officeRadiusM        Int      @default(150)
+  maxAccuracyM         Int      @default(100)
+  // Round-robin lead hand-out (read by the website's assign step): skip people
+  // who are absent or on leave today.
+  roundRobinEnabled    Boolean  @default(false)
+  roundRobinSkipAbsent Boolean  @default(true)
+  roundRobinCursor     String?
+  updatedAt            DateTime @updatedAt
+}
+
+model Attendance {
+  id          String           @id @default(cuid())
+  user        StaffUser        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  workDate    DateTime         @db.Date
+  checkInAt   DateTime
+  checkOutAt  DateTime?
+  lateMinutes Int              @default(0)
+  method      AttendanceMethod
+  lat         Float?
+  lng         Float?
+  accuracyM   Int?
+  distanceM   Int?
+  ip          String?
+  createdAt   DateTime         @default(now())
+
+  @@unique([userId, workDate])
+  @@index([workDate])
+}
+
+model RemoteSigninRequest {
+  id          String       @id @default(cuid())
+  user        StaffUser    @relation("RemoteRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  workDate    DateTime     @db.Date
+  reason      String
+  state       RequestState @default(PENDING)
+  lat         Float?
+  lng         Float?
+  distanceM   Int?
+  expiresAt   DateTime
+  decidedBy   StaffUser?   @relation("RemoteRequestDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([state, createdAt])
+  @@index([userId, workDate])
+}
+
+model Holiday {
+  id   String   @id @default(cuid())
+  date DateTime @unique @db.Date
+  name String
+}
+
+model LeaveRequest {
+  id           String       @id @default(cuid())
+  user         StaffUser    @relation("LeaveUser", fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  fromDate     DateTime     @db.Date
+  toDate       DateTime     @db.Date
+  halfDay      Boolean      @default(false)
+  // Working days used (weekly offs and holidays do not count; a half day is 0.5).
+  days         Float
+  reason       String
+  state        RequestState @default(PENDING)
+  decidedBy    StaffUser?   @relation("LeaveDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime     @default(now())
+
+  @@index([state, createdAt])
+  @@index([userId, fromDate])
 }

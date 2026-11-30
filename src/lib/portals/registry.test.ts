@@ -64,7 +64,12 @@ describe("Admin portal sidebar", () => {
       },
       {
         heading: "Admin",
-        items: ["Staff Accounts | /admin/team", "Staff Access | /admin/permissions", "Settings | /admin/settings"],
+        items: [
+          "Staff Accounts | /admin/team",
+          "Staff Access | /admin/permissions",
+          "Attendance | /admin/attendance",
+          "Settings | /admin/settings",
+        ],
       },
     ]);
   });
@@ -93,7 +98,7 @@ describe("Sales portal sidebar", () => {
     "Complete Trips | /staff/trips",
     "Customized Packages | /staff/custom-packages",
   ];
-  const settings = { items: ["Settings | /staff/settings"] };
+  const settings = { items: ["Attendance | /staff/attendance", "Settings | /staff/settings"] };
   const dashboard = { items: ["Dashboard | /staff"] };
 
   it("shows an ADMIN visiting /staff everything, with no reference section", () => {
@@ -225,6 +230,7 @@ describe("Super Admin portal sidebar", () => {
         heading: "People & Access",
         items: ["Staff Accounts | /admin/team", "Staff Access | /admin/permissions"],
       },
+      { heading: "Attendance", items: ["Team Attendance | /super-admin/attendance", "Holidays | /super-admin/holidays"] },
     ]);
   });
 });

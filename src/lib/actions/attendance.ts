@@ -1,0 +1,377 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireSession, requireSuperAdmin } from "@/lib/dal";
+import { sendEmail } from "@/lib/email";
+import { approvalRequestEmail } from "@/lib/emailTemplates";
+import { appUrl } from "@/lib/appUrl";
+import { asDate, expireStaleRemoteRequests, getAttendanceSettings, holidaySet } from "@/lib/attendanceData";
+import {
+  checkOffice,
+  countLeaveDays,
+  istDate,
+  isRealDate,
+  lateMinutes,
+  officeProblemText,
+  parseHolidayGrid,
+  clockMinutes,
+  distanceMeters,
+} from "@/lib/attendanceRules";
+import { readGrid, ImportFileError } from "@/lib/leadImportFile";
+import type { FormState } from "@/lib/actions/admin-leads";
+
+// Anyone signed in can mark their own attendance; deciding on requests and
+// changing the office or shift is for Super Admins only (requireSuperAdmin
+// re-reads the flag from the database every time).
+
+const REMOTE_REQUEST_MINUTES = 10;
+
+function refresh() {
+  for (const base of ["/admin", "/staff", "/super-admin"]) {
+    revalidatePath(`${base}/attendance`);
+    revalidatePath(base);
+  }
+}
+
+const num = (v: FormDataEntryValue | null) => {
+  if (v === null || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+function readingFrom(fd: FormData) {
+  const lat = num(fd.get("lat"));
+  const lng = num(fd.get("lng"));
+  const accuracy = num(fd.get("accuracy"));
+  return lat !== undefined && lng !== undefined && accuracy !== undefined && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    ? { lat, lng, accuracy }
+    : undefined;
+}
+
+// ------------------------------------------------------------------ own day
+
+/**
+ * Checks the person in for today. At the office (inside the radius, with a
+ * clear enough GPS reading) it is an office check-in. Anywhere else it needs
+ * an approved work-from-home request for today. A Super Admin checks in with a
+ * button from anywhere. Pressing it again after signing out reopens the day
+ * without changing the arrival time or the late minutes.
+ */
+export async function checkInAction(formData: FormData): Promise<FormState> {
+  const session = await requireSession(["ADMIN", "STAFF"]);
+  const now = new Date();
+  const today = istDate(now);
+  const user = await db.staffUser.findUnique({ where: { id: session.userId }, select: { isSuperAdmin: true, isActive: true } });
+  if (!user?.isActive) return { error: "Your account is not active." };
+
+  const existing = await db.attendance.findUnique({ where: { userId_workDate: { userId: session.userId, workDate: asDate(today) } } });
+  if (existing && !existing.checkOutAt) return { error: "You are already checked in today." };
+  if (existing) {
+    await db.attendance.update({ where: { id: existing.id }, data: { checkOutAt: null } });
+    refresh();
+    return { success: "Welcome back. Your day is open again." };
+  }
+
+  const settings = await getAttendanceSettings();
+  const reading = readingFrom(formData);
+  let method: "OFFICE_CHECK" | "REMOTE_APPROVED" | "SELF_CHECK_IN";
+  let distanceM: number | undefined;
+
+  if (user.isSuperAdmin) {
+    method = "SELF_CHECK_IN";
+  } else {
+    const office = { lat: settings.officeLat, lng: settings.officeLng, radiusM: settings.officeRadiusM, maxAccuracyM: settings.maxAccuracyM };
+    const result = checkOffice(office, reading);
+    if (result.ok) {
+      method = "OFFICE_CHECK";
+      distanceM = result.distanceM;
+    } else {
+      const approved = await db.remoteSigninRequest.findFirst({
+        where: { userId: session.userId, workDate: asDate(today), state: "APPROVED" },
+        select: { id: true },
+      });
+      if (!approved) return { error: officeProblemText(result, office) };
+      method = "REMOTE_APPROVED";
+      distanceM = result.distanceM;
+    }
+  }
+
+  try {
+    await db.attendance.create({
+      data: {
+        userId: session.userId,
+        workDate: asDate(today),
+        checkInAt: now,
+        method,
+        lateMinutes: lateMinutes(settings.shiftStart, settings.graceMinutes, now),
+        lat: reading?.lat,
+        lng: reading?.lng,
+        accuracyM: reading ? Math.round(reading.accuracy) : undefined,
+        distanceM,
+      },
+    });
+  } catch {
+    // A second tab won the race; the day is already recorded.
+    return { error: "You are already checked in today." };
+  }
+  refresh();
+  return { success: method === "REMOTE_APPROVED" ? "Checked in (approved work from outside)." : "Checked in." };
+}
+
+export async function checkOutAction(): Promise<FormState> {
+  const session = await requireSession(["ADMIN", "STAFF"]);
+  const today = istDate(new Date());
+  const result = await db.attendance.updateMany({
+    where: { userId: session.userId, workDate: asDate(today), checkOutAt: null },
+    data: { checkOutAt: new Date() },
+  });
+  if (result.count === 0) return { error: "You are not checked in." };
+  refresh();
+  return { success: "Checked out. See you tomorrow." };
+}
+
+// ----------------------------------------------------- work from outside
+
+async function emailSuperAdmins(build: (name: string) => { subject: string; html: string }, sentById: string) {
+  const admins = await db.staffUser.findMany({ where: { isSuperAdmin: true, isActive: true }, select: { name: true, email: true } });
+  // Email is a courtesy: the request is already waiting on the Approvals page and in the sidebar badge.
+  await Promise.allSettled(
+    admins.map((a) => {
+      const mail = build(a.name);
+      return sendEmail({ to: a.email, subject: mail.subject, html: mail.html, kind: "CUSTOM", sentById });
+    }),
+  );
+}
+
+/** Asks a Super Admin to let the person check in from outside the office today. Pressing it twice does not ask twice. */
+export async function requestRemoteSigninAction(formData: FormData): Promise<FormState> {
+  const session = await requireSession(["ADMIN", "STAFF"]);
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 5) return { error: "Tell us why you need to work from outside (a few words)." };
+  if (reason.length > 300) return { error: "Keep the reason under 300 characters." };
+  const user = await db.staffUser.findUnique({ where: { id: session.userId }, select: { name: true, isSuperAdmin: true } });
+  if (!user) return { error: "Account not found." };
+  if (user.isSuperAdmin) return { error: "Super Admins can check in from anywhere." };
+
+  await expireStaleRemoteRequests();
+  const today = asDate(istDate(new Date()));
+  const open = await db.remoteSigninRequest.findFirst({ where: { userId: session.userId, workDate: today, state: { in: ["PENDING", "APPROVED"] } } });
+  if (open?.state === "APPROVED") return { success: "Already approved for today. You can check in now." };
+  if (open) return { success: "Your request is already waiting for a Super Admin." };
+
+  const reading = readingFrom(formData);
+  const settings = await getAttendanceSettings();
+  const distanceM =
+    reading && settings.officeLat !== null && settings.officeLng !== null
+      ? Math.round(distanceMeters({ lat: settings.officeLat, lng: settings.officeLng }, reading))
+      : undefined;
+  await db.remoteSigninRequest.create({
+    data: {
+      userId: session.userId,
+      workDate: today,
+      reason,
+      lat: reading?.lat,
+      lng: reading?.lng,
+      distanceM,
+      expiresAt: new Date(Date.now() + REMOTE_REQUEST_MINUTES * 60_000),
+    },
+  });
+  await emailSuperAdmins(
+    (name) =>
+      approvalRequestEmail({
+        to: name,
+        person: user.name,
+        what: "Work from outside the office",
+        detail: `Reason: ${reason}${distanceM !== undefined ? ` (about ${distanceM} m from the office)` : ""}. The request waits ${REMOTE_REQUEST_MINUTES} minutes.`,
+        link: `${appUrl()}/super-admin/attendance`,
+      }),
+    session.userId,
+  );
+  refresh();
+  return { success: `Sent. A Super Admin has ${REMOTE_REQUEST_MINUTES} minutes to answer; this page updates when they do.` };
+}
+
+export async function decideRemoteAction(id: string, decision: "APPROVED" | "REJECTED"): Promise<FormState> {
+  const session = await requireSuperAdmin();
+  await expireStaleRemoteRequests();
+  const request = await db.remoteSigninRequest.findUnique({ where: { id }, select: { userId: true, state: true } });
+  if (!request) return { error: "Request not found." };
+  if (request.userId === session.userId) return { error: "Another Super Admin must answer your own request." };
+  if (request.state === "EXPIRED") return { error: "This request expired. The person can ask again." };
+  if (request.state !== "PENDING") return { error: `This request was already ${request.state.toLowerCase()}.` };
+  const changed = await db.remoteSigninRequest.updateMany({
+    where: { id, state: "PENDING" },
+    data: { state: decision, decidedById: session.userId, decidedAt: new Date() },
+  });
+  if (changed.count === 0) return { error: "Someone else just answered this." };
+  refresh();
+  return { success: decision === "APPROVED" ? "Approved for today." : "Rejected." };
+}
+
+// ------------------------------------------------------------------- leave
+
+const leaveSchema = z.object({
+  fromDate: z.string().refine(isRealDate, "Choose the first day"),
+  toDate: z.string().refine(isRealDate, "Choose the last day"),
+  halfDay: z.boolean(),
+  reason: z.string().trim().min(3, "Say why in a few words").max(300, "Keep the reason under 300 characters"),
+});
+
+export async function requestLeaveAction(formData: FormData): Promise<FormState> {
+  const session = await requireSession(["ADMIN", "STAFF"]);
+  const parsed = leaveSchema.safeParse({
+    fromDate: String(formData.get("fromDate") ?? ""),
+    toDate: String(formData.get("toDate") || formData.get("fromDate") || ""),
+    halfDay: formData.get("halfDay") === "on",
+    reason: String(formData.get("reason") ?? ""),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const { fromDate, toDate, halfDay, reason } = parsed.data;
+  if (toDate < istDate(new Date())) return { error: "That leave is already in the past. Ask a Super Admin to correct the record." };
+
+  const settings = await getAttendanceSettings();
+  const counted = countLeaveDays({ from: fromDate, to: toDate, weeklyOff: settings.weeklyOffDays, holidays: await holidaySet(fromDate, toDate), halfDay });
+  if (!counted.ok) return { error: counted.error };
+
+  const overlap = await db.leaveRequest.findFirst({
+    where: { userId: session.userId, state: { in: ["PENDING", "APPROVED"] }, fromDate: { lte: asDate(toDate) }, toDate: { gte: asDate(fromDate) } },
+    select: { id: true },
+  });
+  if (overlap) return { error: "You already have leave that overlaps these days." };
+
+  const user = await db.staffUser.findUnique({ where: { id: session.userId }, select: { name: true } });
+  await db.leaveRequest.create({
+    data: { userId: session.userId, fromDate: asDate(fromDate), toDate: asDate(toDate), halfDay, days: counted.days, reason },
+  });
+  await emailSuperAdmins(
+    (name) =>
+      approvalRequestEmail({
+        to: name,
+        person: user?.name ?? "A team member",
+        what: "Leave request",
+        detail: `${fromDate === toDate ? fromDate : `${fromDate} to ${toDate}`}, ${counted.days} day${counted.days === 1 ? "" : "s"}${halfDay ? " (half day)" : ""}. Reason: ${reason}`,
+        link: `${appUrl()}/super-admin/attendance`,
+      }),
+    session.userId,
+  );
+  refresh();
+  return { success: `Leave requested for ${counted.days} working day${counted.days === 1 ? "" : "s"}.` };
+}
+
+export async function cancelLeaveAction(id: string): Promise<FormState> {
+  const session = await requireSession(["ADMIN", "STAFF"]);
+  const result = await db.leaveRequest.updateMany({ where: { id, userId: session.userId, state: "PENDING" }, data: { state: "CANCELLED" } });
+  if (result.count === 0) return { error: "Only a leave that is still waiting can be withdrawn." };
+  refresh();
+  return { success: "Leave withdrawn." };
+}
+
+export async function decideLeaveAction(id: string, decision: "APPROVED" | "REJECTED", note?: string): Promise<FormState> {
+  const session = await requireSuperAdmin();
+  const leave = await db.leaveRequest.findUnique({ where: { id }, select: { userId: true, state: true } });
+  if (!leave) return { error: "Request not found." };
+  if (leave.userId === session.userId) return { error: "Another Super Admin must answer your own leave." };
+  const changed = await db.leaveRequest.updateMany({
+    where: { id, state: "PENDING" },
+    data: { state: decision, decidedById: session.userId, decidedAt: new Date(), decisionNote: note?.trim().slice(0, 300) || null },
+  });
+  if (changed.count === 0) return { error: `This request was already ${leave.state.toLowerCase()}.` };
+  refresh();
+  return { success: decision === "APPROVED" ? "Leave approved." : "Leave rejected." };
+}
+
+// ---------------------------------------------------------------- settings
+
+const settingsSchema = z.object({
+  shiftStart: z.string().refine((v) => clockMinutes(v) !== null, "Shift start must be a time like 10:00"),
+  shiftEnd: z.string().refine((v) => clockMinutes(v) !== null, "Shift end must be a time like 19:00"),
+  graceMinutes: z.coerce.number().int().min(0).max(120),
+  halfDayBelowHours: z.coerce.number().min(1).max(12),
+  officeName: z.string().trim().min(2).max(80),
+  officeAddress: z.string().trim().min(5).max(200),
+  officeRadiusM: z.coerce.number().int().min(30).max(2000),
+  maxAccuracyM: z.coerce.number().int().min(20).max(500),
+});
+
+export async function saveAttendanceSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireSuperAdmin();
+  const parsed = settingsSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  if (clockMinutes(parsed.data.shiftEnd)! <= clockMinutes(parsed.data.shiftStart)!) return { error: "The shift must end after it starts." };
+  const weeklyOffDays = formData.getAll("weeklyOff").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+  await getAttendanceSettings();
+  await db.attendanceSetting.update({
+    where: { id: "default" },
+    data: { ...parsed.data, weeklyOffDays: [...new Set(weeklyOffDays)] },
+  });
+  refresh();
+  return { success: "Saved." };
+}
+
+/** Stores where the office is, from a Super Admin standing in it. */
+export async function setOfficeLocationAction(formData: FormData): Promise<FormState> {
+  await requireSuperAdmin();
+  const reading = readingFrom(formData);
+  if (!reading) return { error: "Could not read your location. Allow location access and try again." };
+  if (reading.accuracy > 50) return { error: `Your location is only accurate to ${Math.round(reading.accuracy)} m. Go near a window, wait a few seconds and try again (needs 50 m or better).` };
+  await getAttendanceSettings();
+  await db.attendanceSetting.update({ where: { id: "default" }, data: { officeLat: reading.lat, officeLng: reading.lng } });
+  refresh();
+  return { success: `Office location saved (accurate to ${Math.round(reading.accuracy)} m).` };
+}
+
+export async function saveAssignmentSettingsAction(formData: FormData): Promise<FormState> {
+  await requireSuperAdmin();
+  await getAttendanceSettings();
+  await db.attendanceSetting.update({
+    where: { id: "default" },
+    data: { roundRobinEnabled: formData.get("roundRobinEnabled") === "on", roundRobinSkipAbsent: formData.get("roundRobinSkipAbsent") === "on" },
+  });
+  refresh();
+  return { success: "Saved." };
+}
+
+// ---------------------------------------------------------------- holidays
+
+export async function addHolidayAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireSuperAdmin();
+  const date = String(formData.get("date") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!isRealDate(date)) return { error: "Choose the date." };
+  if (name.length < 2) return { error: "Give the holiday a name." };
+  await db.holiday.upsert({ where: { date: asDate(date) }, update: { name: name.slice(0, 120) }, create: { date: asDate(date), name: name.slice(0, 120) } });
+  refresh();
+  return { success: "Holiday saved." };
+}
+
+export async function deleteHolidayAction(id: string): Promise<FormState> {
+  await requireSuperAdmin();
+  await db.holiday.deleteMany({ where: { id } });
+  refresh();
+  return { success: "Holiday removed." };
+}
+
+/** CSV or Excel with "date, name" rows. Dates already in the list are updated, not doubled. */
+export async function importHolidaysAction(formData: FormData): Promise<FormState> {
+  await requireSuperAdmin();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV or Excel file." };
+  if (file.size > 1024 * 1024) return { error: "The file is bigger than 1 MB." };
+  try {
+    const { rows, problems } = parseHolidayGrid(await readGrid(Buffer.from(await file.arrayBuffer())));
+    if (rows.length === 0) return { error: problems[0] ? `Row ${problems[0].row}: ${problems[0].problem}` : "No holidays found in the file." };
+    await db.$transaction(
+      rows.map((r) => db.holiday.upsert({ where: { date: asDate(r.date) }, update: { name: r.name }, create: { date: asDate(r.date), name: r.name } })),
+    );
+    refresh();
+    const skipped = problems.length ? ` ${problems.length} row(s) skipped (row ${problems[0].row}: ${problems[0].problem}).` : "";
+    return { success: `${rows.length} holiday${rows.length === 1 ? "" : "s"} saved.${skipped}` };
+  } catch (err) {
+    if (err instanceof ImportFileError) return { error: err.message };
+    console.error("importHolidaysAction failed", err);
+    return { error: "The file could not be read." };
+  }
+}
+
