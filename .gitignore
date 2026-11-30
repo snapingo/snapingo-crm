@@ -56,3 +56,6 @@ skills-lock.json
 
 # Reference copies of the old projects, deleted once the migration is signed off
 /_reference/
+
+# Real people: staff plan and generated credentials. Never commit.
+/staff*.local.*
