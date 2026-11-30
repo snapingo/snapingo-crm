@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Lead import uploads a spreadsheet through a Server Action (the page limits it to 3 MB).
+    serverActions: { bodySizeLimit: "4mb" },
     optimizePackageImports: ["framer-motion"],
   },
   // Both packages ship or locate native/binary files at runtime - the bundled
