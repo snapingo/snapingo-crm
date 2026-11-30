@@ -173,3 +173,29 @@ export function welcomeEmail(input: {
   );
   return { subject: `Welcome to ${siteConfig.name} CRM - set your password`, html };
 }
+
+/** For people whose account already works: where to sign in and what to do if they forgot the password. No link to set one. */
+export function loginInfoEmail(input: {
+  name: string;
+  email: string;
+  roleLabel: string;
+  signInUrl: string;
+}): { subject: string; html: string } {
+  const html = layout(
+    `Your ${siteConfig.name} CRM login`,
+    [
+      paragraphs([`Hi ${esc(input.name)},`]),
+      paragraphs([`You can sign in to the ${esc(siteConfig.name)} CRM with the details below. Use the password you already have.`]),
+      detailRows([
+        ["Sign in at", input.signInUrl],
+        ["Your login", input.email],
+        ["Your role", input.roleLabel],
+      ]),
+      button(input.signInUrl, "Open the CRM"),
+      paragraphs([
+        `If you've forgotten your password, choose "Forgot password?" on the sign-in page and we'll email you a link to set a new one.`,
+      ]),
+    ].join("")
+  );
+  return { subject: `Your ${siteConfig.name} CRM login`, html };
+}
