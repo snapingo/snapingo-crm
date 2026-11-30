@@ -286,3 +286,22 @@ body {
     border-color: var(--color-ink-200) !important;
   }
 }
+
+/* CRM landing: the two boarding passes arrive one after the other, once, when
+   the page opens. Nothing else on the page moves on its own. */
+@keyframes pass-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pass-in {
+    animation: pass-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
