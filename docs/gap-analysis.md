@@ -37,7 +37,7 @@ decide later. **C** = not for travel / skip.
 
 | # | AH feature (what it does) | Travel version | Tag | DB change (additive) |
 | --- | --- | --- | --- | --- |
-| 1 | **Follow-ups**: scheduled follow-up per lead (due time, done, move), "my follow-ups" list + summary, `next_followup_at` on lead | "Call Rahul on Friday about the Bali quote". Today/overdue/upcoming lists, per-lead follow-up panel | **A** | new table `LeadFollowUp` |
+| 1 | **Follow-ups**: scheduled follow-up per lead (due time, done, move), "my follow-ups" list + summary, `next_followup_at` on lead | "Call the customer on Friday about the Bali quote". Today/overdue/upcoming lists, per-lead follow-up panel | **A** | new table `LeadFollowUp` |
 | 2 | **Follow-up reminders**: job reminds once N min before due; re-arms when moved | in-app bell notification before due (uses existing Notification) | **A** | `NotificationType` + value, `reminderSentAt` on follow-up. Needs a scheduler (Vercel Cron) |
 | 3 | **Status rules**: status can require a follow-up, a sub-status/reason, a comment; "won" status celebrates; open/closed flags | Require a follow-up date when moving to QUOTED/CONTACTED; require a reason when CANCELLED (price, dates, competitor...) | **A** | `cancelReason` on lead (or sub-status table). Rules live in code |
 | 4 | **Bulk actions**: bulk assign, bulk status, transfer all of one person's leads to another | essential when a staff member leaves / is on leave | **A** | none |

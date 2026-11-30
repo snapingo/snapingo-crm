@@ -43,13 +43,10 @@ next-env.d.ts
 /src/generated/prisma
 
 # AI agent / editor tooling (local dev config, not part of the app)
-/.claude/
 /.agents/
 /.windsurf/
 /.playwright-mcp/
 skills-lock.json
-/CLAUDE.md
-/AGENTS.md
 
 .vercel
 .env*

@@ -2,15 +2,15 @@ import { describe, it, expect } from "vitest";
 import { passwordSchema } from "@/lib/validation/password";
 import { decide, generatePassword, parsePlan } from "./staffProvision";
 
-const sa = { name: "Sagar", email: "Sagar@Snapingo.com", role: "ADMIN", superAdmin: true };
-const admin = { name: "Nitish", email: "nitish@snapingo.com", role: "ADMIN" };
-const sales = { name: "Abhay", email: "abhay@snapingo.com", role: "STAFF", jobRole: "TRAVEL_EXECUTIVE" };
+const sa = { name: "Alice", email: "Alice@Example.com", role: "ADMIN", superAdmin: true };
+const admin = { name: "Bob", email: "bob@example.com", role: "ADMIN" };
+const sales = { name: "Carol", email: "carol@example.com", role: "STAFF", jobRole: "TRAVEL_EXECUTIVE" };
 
 describe("parsePlan", () => {
   it("accepts a valid plan and lower-cases emails", () => {
     const { entries, errors } = parsePlan([sa, admin, sales]);
     expect(errors).toEqual([]);
-    expect(entries.map((e) => e.email)).toEqual(["sagar@snapingo.com", "nitish@snapingo.com", "abhay@snapingo.com"]);
+    expect(entries.map((e) => e.email)).toEqual(["alice@example.com", "bob@example.com", "carol@example.com"]);
     expect(entries[0].superAdmin).toBe(true);
   });
 
@@ -30,9 +30,9 @@ describe("parsePlan", () => {
       { ...admin, email: "not-an-email" },
       { ...sales, jobRole: "CEO" },
       sales,
-      { ...sales, email: "ABHAY@snapingo.com" },
+      { ...sales, email: "CAROL@example.com" },
     ]);
-    expect(r.entries.map((e) => e.email)).toEqual(["abhay@snapingo.com"]);
+    expect(r.entries.map((e) => e.email)).toEqual(["carol@example.com"]);
     expect(r.errors).toHaveLength(3);
     expect(r.errors.some((e) => /more than once/.test(e))).toBe(true);
   });
@@ -45,9 +45,9 @@ describe("parsePlan", () => {
 describe("decide", () => {
   it("creates only accounts that do not exist yet, matching emails case-insensitively", () => {
     const { entries } = parsePlan([sa, admin, sales]);
-    const { create, skip } = decide(entries, ["NITISH@snapingo.com"]);
-    expect(create.map((e) => e.name)).toEqual(["Sagar", "Abhay"]);
-    expect(skip.map((e) => e.name)).toEqual(["Nitish"]);
+    const { create, skip } = decide(entries, ["BOB@example.com"]);
+    expect(create.map((e) => e.name)).toEqual(["Alice", "Carol"]);
+    expect(skip.map((e) => e.name)).toEqual(["Bob"]);
   });
 });
 
