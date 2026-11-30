@@ -56,3 +56,23 @@ describe("brevoErrorMessage", () => {
     expect(brevoErrorMessage(500, "oops")).toBe("Brevo returned an error (500).");
   });
 });
+
+import { DEFAULT_BOOKINGS_ADDRESS, DEFAULT_INFO_ADDRESS, senderAddressFor } from "./emailProviders";
+
+describe("senderAddressFor", () => {
+  it("sends booking paperwork from the bookings mailbox", () => {
+    for (const kind of ["ITINERARY", "INVOICE", "VOUCHER"] as const) {
+      expect(senderAddressFor(kind)).toBe(DEFAULT_BOOKINGS_ADDRESS);
+    }
+  });
+
+  it("sends everything else (general, password reset, welcome) from the info mailbox", () => {
+    expect(senderAddressFor("CUSTOM")).toBe(DEFAULT_INFO_ADDRESS);
+  });
+
+  it("lets the mailboxes be changed from the environment, ignoring blanks", () => {
+    expect(senderAddressFor("INVOICE", { EMAIL_FROM_BOOKINGS: "trips@example.com" })).toBe("trips@example.com");
+    expect(senderAddressFor("CUSTOM", { EMAIL_FROM_INFO: "hello@example.com" })).toBe("hello@example.com");
+    expect(senderAddressFor("INVOICE", { EMAIL_FROM_BOOKINGS: "   " })).toBe(DEFAULT_BOOKINGS_ADDRESS);
+  });
+});

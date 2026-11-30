@@ -68,3 +68,27 @@ export async function sendViaBrevo(apiKey: string, input: BrevoInput): Promise<{
   const body = await response.json().catch(() => null);
   return { ok: false, error: brevoErrorMessage(response.status, body) };
 }
+
+// ---------------------------------------------------------------------------
+// Which mailbox an email is sent from. Booking paperwork (itinerary, invoice,
+// voucher) comes from the bookings mailbox; everything else - general replies,
+// password resets, welcome emails - from the info mailbox. Both can be changed
+// with EMAIL_FROM_BOOKINGS / EMAIL_FROM_INFO without touching code. The address
+// must be on a domain/sender verified in Brevo, or Brevo refuses to send.
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_BOOKINGS_ADDRESS = "bookings@snapingo.com";
+export const DEFAULT_INFO_ADDRESS = "info@snapingo.com";
+
+export type EmailKindLike = "ITINERARY" | "INVOICE" | "VOUCHER" | "CUSTOM";
+
+const BOOKING_KINDS: readonly string[] = ["ITINERARY", "INVOICE", "VOUCHER"];
+
+export function senderAddressFor(
+  kind: EmailKindLike,
+  env: Readonly<Record<string, string | undefined>> = {},
+): string {
+  const bookings = env.EMAIL_FROM_BOOKINGS?.trim() || DEFAULT_BOOKINGS_ADDRESS;
+  const info = env.EMAIL_FROM_INFO?.trim() || DEFAULT_INFO_ADDRESS;
+  return BOOKING_KINDS.includes(kind) ? bookings : info;
+}

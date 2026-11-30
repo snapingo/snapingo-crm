@@ -1,6 +1,7 @@
 import "server-only";
 import { siteConfig } from "@/lib/siteConfig";
 import { formatRupees } from "@/lib/gst";
+import { emailLogoUrl } from "@/lib/appUrl";
 
 // Plain, self-contained HTML with inline styles - email clients strip <style>
 // blocks, ignore most modern CSS, and Outlook in particular renders through
@@ -28,8 +29,8 @@ function layout(title: string, bodyHtml: string): string {
 <body style="margin:0;padding:0;background:#faf6f9;">
   <div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;color:${INK};">
     <div style="background:#ffffff;border-radius:12px;padding:28px 24px;">
-      <p style="margin:0 0 4px;font-size:20px;font-weight:bold;color:${BRAND};">${esc(siteConfig.name)}</p>
-      <p style="margin:0 0 20px;font-size:12px;color:${INK_MUTED};">${esc(siteConfig.legalName)}</p>
+      <img src="${emailLogoUrl()}" width="220" alt="${esc(siteConfig.name)} - A Unit of SNAP Tours &amp; Travel PVT LTD"
+           style="display:block;border:0;outline:none;height:auto;max-width:220px;margin:0 0 22px;">
 
       <h1 style="margin:0 0 16px;font-size:19px;color:${INK};">${esc(title)}</h1>
       ${bodyHtml}
@@ -105,4 +106,70 @@ export function itineraryEmail(input: {
   );
 
   return { subject, html };
+}
+
+// A call-to-action button that survives email clients: a padded, coloured
+// link (a real <button> is not supported in email).
+function button(href: string, label: string): string {
+  return `<p style="margin:0 0 16px;">
+    <a href="${esc(href)}" style="display:inline-block;background:${BRAND};color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 26px;border-radius:999px;">${esc(label)}</a>
+  </p>`;
+}
+
+/** The link as plain text too, for people whose email app blocks buttons. */
+function linkFallback(href: string): string {
+  return paragraphs([
+    `If the button doesn't work, copy this address into your browser:<br><span style="word-break:break-all;color:${INK_MUTED};">${esc(href)}</span>`,
+  ]);
+}
+
+/** "Forgot password" email. The link works once and expires after `minutes`. */
+export function passwordResetEmail(input: { name: string; link: string; minutes: number }): {
+  subject: string;
+  html: string;
+} {
+  const html = layout(
+    "Reset your password",
+    [
+      paragraphs([`Hi ${esc(input.name)},`]),
+      paragraphs([
+        `Someone asked to reset the password for your ${esc(siteConfig.name)} CRM account. Use the button below to choose a new one.`,
+      ]),
+      button(input.link, "Choose a new password"),
+      paragraphs([
+        `The link works once and expires in ${input.minutes} minutes. If you didn't ask for this, ignore this email; your password has not changed.`,
+      ]),
+      linkFallback(input.link),
+    ].join("")
+  );
+  return { subject: `Reset your ${siteConfig.name} CRM password`, html };
+}
+
+/** Welcome email for a new account: a link to choose their own password. */
+export function welcomeEmail(input: {
+  name: string;
+  email: string;
+  roleLabel: string;
+  link: string;
+  hours: number;
+  signInUrl: string;
+}): { subject: string; html: string } {
+  const html = layout(
+    `Welcome to ${siteConfig.name} CRM`,
+    [
+      paragraphs([`Hi ${esc(input.name)},`]),
+      paragraphs([`Your ${esc(siteConfig.name)} CRM account is ready. Choose a password to start using it.`]),
+      detailRows([
+        ["Your login", input.email],
+        ["Your role", input.roleLabel],
+      ]),
+      button(input.link, "Set your password"),
+      paragraphs([
+        `This link works once and expires in ${input.hours} hours. After that, ask an admin to send you a new one, or use "Forgot password" on the sign-in page.`,
+        `Sign in at <a href="${esc(input.signInUrl)}" style="color:${BRAND};">${esc(input.signInUrl)}</a>.`,
+      ]),
+      linkFallback(input.link),
+    ].join("")
+  );
+  return { subject: `Welcome to ${siteConfig.name} CRM - set your password`, html };
 }

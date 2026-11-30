@@ -1,6 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
-import { pickEmailProvider, sendViaBrevo } from "@/lib/emailProviders";
+import { pickEmailProvider, sendViaBrevo, senderAddressFor } from "@/lib/emailProviders";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { siteConfig } from "@/lib/siteConfig";
@@ -49,11 +49,14 @@ export function looksLikeEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
 }
 
-async function fromHeader(): Promise<{ from: string; name: string; address: string; replyTo: string | undefined }> {
+async function fromHeader(kind: EmailKind): Promise<{ from: string; name: string; address: string; replyTo: string | undefined }> {
   const settings = await getSettings();
   const name = settings.email_from_name || siteConfig.name;
-  const address = settings.email_from_address;
-  const replyTo = settings.email_reply_to || undefined;
+  // The mailbox depends on what the email is (see senderAddressFor); the old
+  // single "sender address" setting no longer decides it.
+  const address = senderAddressFor(kind, process.env);
+  // Replies go to the sender mailbox unless an admin set a specific reply-to.
+  const replyTo = settings.email_reply_to || address;
 
   return { from: `${name} <${address}>`, name, address, replyTo };
 }
@@ -74,7 +77,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     return { ok: false, error: "That doesn't look like a valid email address." };
   }
 
-  const { from, name, address, replyTo } = await fromHeader();
+  const { from, name, address, replyTo } = await fromHeader(kind);
   if (!from.includes("@")) {
     return {
       ok: false,

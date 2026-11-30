@@ -1,15 +1,23 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import type { StaffRole } from "@/generated/prisma/client";
 import { loginAction, type LoginState } from "@/lib/actions/auth";
 
-const initialState: LoginState = undefined;
+// The server action only says what went wrong. This form also remembers the email
+// that was typed, because React clears the fields after every submit and having
+// to retype the email after a typo in the password is needlessly annoying.
+type FormResult = (NonNullable<LoginState> & { email?: string }) | undefined;
+const initialState: FormResult = undefined;
 
 export default function LoginForm({ portal }: { portal: StaffRole }) {
   const [state, action, pending] = useActionState(
-    (prevState: LoginState, formData: FormData) => loginAction(portal, prevState, formData),
+    async (prevState: FormResult, formData: FormData): Promise<FormResult> => {
+      const result = await loginAction(portal, prevState, formData);
+      return result ? { ...result, email: String(formData.get("email") ?? "") } : result;
+    },
     initialState
   );
   const [showPassword, setShowPassword] = useState(false);
@@ -28,6 +36,7 @@ export default function LoginForm({ portal }: { portal: StaffRole }) {
             type="email"
             required
             autoComplete="username"
+            defaultValue={state?.email ?? ""}
             className="w-full rounded-xl border border-ink-200 bg-white py-3 pl-11 pr-4 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
             placeholder="Enter your email"
           />
@@ -58,6 +67,12 @@ export default function LoginForm({ portal }: { portal: StaffRole }) {
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
+      </div>
+
+      <div className="-mt-2 text-right">
+        <Link href="/forgot-password" className="text-xs font-semibold text-ink-500 transition hover:text-brand-700">
+          Forgot password?
+        </Link>
       </div>
 
       {state?.error && (

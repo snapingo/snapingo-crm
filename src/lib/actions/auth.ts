@@ -17,7 +17,12 @@ const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 // only kicks in once one *account* has failed 5 times, so without this an
 // attacker spraying one guess per email across many staff accounts (or just
 // hammering the DB with lookups) pays no cost at all.
-const LOGIN_LIMIT = 10;
+//
+// An office shares one address, so the limit is per email as well as per
+// address: one person mistyping cannot lock out colleagues, and the address
+// limit is high enough for a whole team signing in at 9am.
+const LOGIN_LIMIT_PER_EMAIL = 10;
+const LOGIN_LIMIT_PER_IP = 60;
 const LOGIN_WINDOW_MS = 60_000;
 
 // A bcrypt hash of an arbitrary, unknown password - not any real user's
@@ -37,7 +42,10 @@ export async function loginAction(portal: StaffRole, _prevState: LoginState, for
   }
 
   const ip = clientIpFrom(await headers());
-  if (!checkRateLimit(`login:${ip}`, LOGIN_LIMIT, LOGIN_WINDOW_MS)) {
+  if (
+    !checkRateLimit(`login:${ip}`, LOGIN_LIMIT_PER_IP, LOGIN_WINDOW_MS) ||
+    !checkRateLimit(`login:${ip}:${email}`, LOGIN_LIMIT_PER_EMAIL, LOGIN_WINDOW_MS)
+  ) {
     return { error: "Too many login attempts. Please wait a minute and try again." };
   }
 

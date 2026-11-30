@@ -40,36 +40,37 @@ enum StaffJobRole {
 }
 
 model StaffUser {
-  id                  String           @id @default(cuid())
+  id                  String               @id @default(cuid())
   name                String
-  email               String           @unique
+  email               String               @unique
   passwordHash        String
-  role                StaffRole        @default(STAFF)
+  role                StaffRole            @default(STAFF)
   jobRole             StaffJobRole?
   // Super Admin = an ADMIN account that may also open the /super-admin
   // portal. A flag instead of a new StaffRole value on purpose: every
   // existing ADMIN check keeps working untouched, and the website project
   // (whose generated client doesn't know this column) is unaffected by it.
-  isSuperAdmin        Boolean          @default(false)
-  isActive            Boolean          @default(true)
+  isSuperAdmin        Boolean              @default(false)
+  isActive            Boolean              @default(true)
   // Brute-force lockout: failedLoginAttempts resets to 0 on any successful
   // login; hitting the threshold in src/lib/actions/auth.ts sets lockedUntil
   // instead of letting the counter grow unbounded.
-  failedLoginAttempts Int              @default(0)
+  failedLoginAttempts Int                  @default(0)
   lockedUntil         DateTime?
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
-  assignedLeads       Lead[]           @relation("AssignedTo")
-  followUpsCreated    LeadFollowUp[]   @relation("FollowUpCreatedBy")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  assignedLeads       Lead[]               @relation("AssignedTo")
+  followUpsCreated    LeadFollowUp[]       @relation("FollowUpCreatedBy")
+  passwordResetTokens PasswordResetToken[]
   leadNotes           LeadNote[]
-  bookings            Booking[]        @relation("BookingCreatedBy")
-  deletedBookings     Booking[]        @relation("BookingDeletedBy")
-  customPackages      CustomPackage[]  @relation("CustomPackageCreatedBy")
-  deletedPackages     CustomPackage[]  @relation("CustomPackageDeletedBy")
-  invoices            Invoice[]        @relation("InvoiceCreatedBy")
-  vouchers            BookingVoucher[] @relation("VoucherUploadedBy")
-  emails              EmailLog[]       @relation("EmailSentBy")
-  payments            Payment[]        @relation("PaymentRecordedBy")
+  bookings            Booking[]            @relation("BookingCreatedBy")
+  deletedBookings     Booking[]            @relation("BookingDeletedBy")
+  customPackages      CustomPackage[]      @relation("CustomPackageCreatedBy")
+  deletedPackages     CustomPackage[]      @relation("CustomPackageDeletedBy")
+  invoices            Invoice[]            @relation("InvoiceCreatedBy")
+  vouchers            BookingVoucher[]     @relation("VoucherUploadedBy")
+  emails              EmailLog[]           @relation("EmailSentBy")
+  payments            Payment[]            @relation("PaymentRecordedBy")
   notifications       Notification[]
 }
 
@@ -280,23 +281,41 @@ enum LeadActivityType {
 // reminder for the current dueAt has gone out and cleared when it is moved
 // (reminders themselves are a later step).
 model LeadFollowUp {
-  id           String     @id @default(cuid())
-  lead         Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  leadId       String
+  id          String    @id @default(cuid())
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId      String
   // No assignee column on purpose: whoever should make the call is the lead's
   // CURRENT assignee, so a reassigned lead's follow-ups move with it instead
   // of staying behind with the previous owner.
-  createdBy    StaffUser  @relation("FollowUpCreatedBy", fields: [createdById], references: [id])
-  createdById  String
-  dueAt        DateTime
-  note         String?
-  doneAt       DateTime?
-  remindedAt   DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdBy   StaffUser @relation("FollowUpCreatedBy", fields: [createdById], references: [id])
+  createdById String
+  dueAt       DateTime
+  note        String?
+  doneAt      DateTime?
+  remindedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([leadId])
   @@index([doneAt, dueAt])
+}
+
+// One-time links for choosing a password: "forgot password" and the welcome
+// email for a new account. Only a hash of the secret is stored; a link works
+// once and expires.
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  staffUser   StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  staffUserId String
+  tokenHash   String    @unique
+  purpose     String    @default("reset") // "reset" or "welcome"
+  expiresAt   DateTime
+  usedAt      DateTime?
+  requestedIp String?
+  createdAt   DateTime  @default(now())
+
+  @@index([staffUserId, createdAt])
+  @@index([requestedIp, createdAt])
 }
 
 model LeadActivity {
@@ -504,7 +523,7 @@ model Payment {
 // ---------------------------------------------------------------------------
 
 model CustomPackage {
-  id     String @id @default(cuid())
+  id            String @id @default(cuid())
   // Customer-facing reference printed on the PDF, e.g. SNP-2026-0042.
   // Generated in src/lib/tripId.ts. One Trip ID can carry several packages
   // for the same customer (Manali, Shimla, Goa...), up to
