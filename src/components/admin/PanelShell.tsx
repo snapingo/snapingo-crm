@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightLeft, LogOut, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { ArrowRightLeft, LogOut, ShieldCheck } from "lucide-react";
 import { logoutAction } from "@/lib/actions/auth";
 import PanelNav from "@/components/admin/PanelNav";
-import DesktopOnlyBrandBar from "@/components/admin/DesktopOnlyBrandBar";
+import MobileNav from "@/components/admin/MobileNav";
 import AutoRefresh from "@/components/admin/AutoRefresh";
 import FormDraftKeeper from "@/components/admin/FormDraftKeeper";
 import PanelBackButton from "@/components/admin/PanelBackButton";
@@ -52,110 +52,107 @@ export default function PanelShell({
 }) {
   const leadsBasePath = leadsBasePathOverride ?? `${rootHref}/leads`;
 
+  // The brand block is used twice (desktop sidebar, mobile bar and drawer), so
+  // it is built once. The brand wordmark (pink icon + pink lettering) rather
+  // than the icon beside plain text, so the panel carries the actual logo.
+  const brand = (
+    <div className="min-w-0">
+      <span className="relative block h-8 w-[152px]">
+        <Image
+          src="/snapingo-wordmark-horizontal.png"
+          alt="Snapingo"
+          fill
+          sizes="152px"
+          className="object-contain object-left"
+          unoptimized
+        />
+      </span>
+      <p className="mt-1.5 flex items-center gap-1.5 truncate font-heading text-[13px] font-semibold text-ink-700">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-brand-600" aria-hidden />
+        {title}
+      </p>
+    </div>
+  );
+
+  // The sidebar body is shared by the desktop sidebar and the mobile drawer.
+  const sidebarBody = (
+    <>
+      <div className="scrollbar-thin flex-1 overflow-y-auto">
+        <Suspense fallback={null}>
+          <PanelNav sections={sections} rootHref={rootHref} />
+        </Suspense>
+      </div>
+
+      <div className="shrink-0 border-t border-ink-100 p-4">
+        {switcher.length > 0 && (
+          <div className="mb-3 space-y-1">
+            <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">Switch portal</p>
+            {switcher.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 transition hover:bg-ink-50 hover:text-brand-700"
+              >
+                <ArrowRightLeft className="h-4 w-4 text-ink-400" aria-hidden />
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        )}
+        <form action={logoutAction}>
+          <button
+            type="submit"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-700 transition hover:bg-ink-100"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign out
+          </button>
+        </form>
+      </div>
+    </>
+  );
+
   return (
     <NotificationProvider>
       <UploadsProvider enabled={uploadsEnabled}>
-      <div className="flex h-screen overflow-hidden bg-ink-50/60 print:h-auto print:overflow-visible">
-        <AutoRefresh />
-        <Suspense fallback={null}>
-          <FormDraftKeeper />
-        </Suspense>
-        <aside className="print-hide hidden h-full w-64 shrink-0 flex-col border-r border-ink-100 bg-white lg:flex">
-          <div className="flex shrink-0 items-center gap-2.5 border-b border-ink-100 px-6 py-5">
-            {/* The brand wordmark (pink icon + pink lettering) rather than the
-                icon beside plain text, so the panel carries the actual logo. */}
-            <div className="min-w-0 flex-1">
-              <span className="relative block h-8 w-[152px]">
-                <Image
-                  src="/snapingo-wordmark-horizontal.png"
-                  alt="Snapingo"
-                  fill
-                  sizes="152px"
-                  className="object-contain object-left"
-                  unoptimized
-                />
-              </span>
-              <p className="mt-1.5 flex items-center gap-1.5 font-heading text-[13px] font-semibold text-ink-700">
-                <ShieldCheck className="h-4 w-4 text-brand-600" aria-hidden />
-                {title}
-              </p>
+        {/* h-dvh, not h-screen: on a phone the browser's address bar changes
+            the visible height, and 100vh would push the bottom of the page
+            under it. */}
+        <div className="flex h-dvh overflow-hidden bg-ink-50/60 print:h-auto print:overflow-visible">
+          <AutoRefresh />
+          <Suspense fallback={null}>
+            <FormDraftKeeper />
+          </Suspense>
+
+          {/* lg and up: the permanent sidebar. */}
+          <aside className="print-hide hidden h-full w-64 shrink-0 flex-col border-r border-ink-100 bg-white lg:flex">
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-ink-100 px-6 py-5">
+              <div className="min-w-0 flex-1">{brand}</div>
+              <NotificationBell leadsBasePath={leadsBasePath} align="left" />
             </div>
-            <NotificationBell leadsBasePath={leadsBasePath} align="left" />
-          </div>
+            {sidebarBody}
+          </aside>
 
-          <div className="scrollbar-thin flex-1 overflow-y-auto">
-            <Suspense fallback={null}>
-              <PanelNav sections={sections} rootHref={rootHref} />
-            </Suspense>
-          </div>
+          {/* min-w-0 lets this column shrink below its content's width, so a
+              wide table scrolls inside its own wrapper instead of stretching
+              the whole page sideways on a phone. */}
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden print:overflow-visible">
+            {/* Below lg: a top bar with the menu button replaces the sidebar. */}
+            <MobileNav brand={brand} bell={<NotificationBell leadsBasePath={leadsBasePath} align="right" />}>
+              {sidebarBody}
+            </MobileNav>
 
-          <div className="shrink-0 border-t border-ink-100 p-4">
-            {switcher.length > 0 && (
-              <div className="mb-3 space-y-1">
-                <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">Switch portal</p>
-                {switcher.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 transition hover:bg-ink-50 hover:text-brand-700"
-                  >
-                    <ArrowRightLeft className="h-4 w-4 text-ink-400" aria-hidden />
-                    {link.label}
-                  </Link>
-                ))}
-              </div>
-            )}
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-700 transition hover:bg-ink-100"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign out
-              </button>
-            </form>
+            {/* relative: makes <main> the containing block for any absolutely
+                positioned descendant (an sr-only label, a hidden input). Without
+                it they resolve against the page itself, and one far down a long
+                form stretches the document - a second scrollbar and a blank
+                band below the panel. */}
+            <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:h-auto print:overflow-visible">
+              <PanelBackButton />
+              {children}
+            </main>
           </div>
-        </aside>
-
-        {/* Below lg: the panel's dense nav (20+ links across sections) and
-            data-heavy tables/forms are built for a laptop/desktop's room,
-            not a phone screen - rather than maintain a second, cut-down
-            responsive layout for every panel page, this asks the visitor to
-            switch devices instead. print:flex overrides this at print time
-            regardless of the rendering window's width, since printing (an
-            invoice, itinerary, etc.) should never be blocked by it. */}
-        <div className="hidden flex-1 flex-col overflow-hidden lg:flex print:flex print:overflow-visible">
-          {/* relative: makes <main> the containing block for any absolutely
-              positioned descendant (an sr-only label, a hidden input). Without
-              it they resolve against the page itself, and one far down a long
-              form stretches the document - a second scrollbar and a blank
-              band below the h-screen panel. */}
-          <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:h-auto print:overflow-visible">
-            <PanelBackButton />
-            {children}
-          </main>
         </div>
-
-        <div className="print-hide relative flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center lg:hidden">
-          <DesktopOnlyBrandBar />
-          <MonitorSmartphone className="h-10 w-10 text-ink-300" aria-hidden />
-          <div>
-            <h1 className="font-heading text-lg font-bold text-ink-900">Desktop Only</h1>
-            <p className="mt-1.5 max-w-xs text-sm text-ink-500">
-              Please use a desktop to access the {title}.
-            </p>
-          </div>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition hover:text-ink-700"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign out
-            </button>
-          </form>
-        </div>
-      </div>
       </UploadsProvider>
     </NotificationProvider>
   );
