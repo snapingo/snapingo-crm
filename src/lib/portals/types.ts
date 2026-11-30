@@ -41,7 +41,8 @@ export type IconName =
   | "phone"
   | "clock"
   | "calendar-off"
-  | "user-check";
+  | "user-check"
+  | "bar-chart-big";
 
 // Live numbers a module can show as a badge. A portal's layout supplies the
 // values (it's the one place that knows what the signed-in user may count).

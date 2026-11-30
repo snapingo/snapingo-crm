@@ -226,6 +226,7 @@ describe("Super Admin portal sidebar", () => {
     expect(shape(buildNav(getPortal("super-admin")))).toEqual([
       { items: ["Dashboard | /super-admin"] },
       { heading: "Platform", items: ["Portals & Modules | /super-admin/portals"] },
+      { heading: "Reports", items: ["Reports | /super-admin/reports"] },
       {
         heading: "People & Access",
         items: ["Staff Accounts | /admin/team", "Staff Access | /admin/permissions"],

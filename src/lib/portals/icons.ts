@@ -5,6 +5,7 @@ import {
   Clock,
   CalendarOff,
   UserCheck,
+  ChartColumnBig,
   Award,
   BarChart3,
   BedDouble,
@@ -75,4 +76,5 @@ export const iconMap: Record<IconName, LucideIcon> = {
   clock: Clock,
   "calendar-off": CalendarOff,
   "user-check": UserCheck,
+  "bar-chart-big": ChartColumnBig,
 };

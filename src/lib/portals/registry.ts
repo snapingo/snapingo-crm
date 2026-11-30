@@ -70,6 +70,7 @@ export const navModules: NavModule[] = [
   // Super Admin portal
   { id: "sa-portals", label: "Portals & Modules", icon: "layers", path: "/portals" },
   { id: "sa-staff", label: "Staff Accounts", icon: "users", path: "", absolutePath: "/admin/team" },
+  { id: "sa-reports", label: "Reports", icon: "bar-chart-big", path: "/reports" },
   { id: "sa-attendance", label: "Team Attendance", icon: "user-check", path: "/attendance", badge: "approvalsPending" },
   { id: "sa-holidays", label: "Holidays", icon: "calendar-off", path: "/holidays" },
   { id: "sa-access", label: "Staff Access", icon: "shield-check", path: "", absolutePath: "/admin/permissions" },
@@ -184,6 +185,7 @@ export const portals: Portal[] = [
     groups: [
       { id: "home", moduleIds: ["dashboard"] },
       { id: "platform", heading: "Platform", moduleIds: ["sa-portals"] },
+      { id: "reports", heading: "Reports", moduleIds: ["sa-reports"] },
       { id: "people", heading: "People & Access", moduleIds: ["sa-staff", "sa-access"] },
       { id: "attendance", heading: "Attendance", moduleIds: ["sa-attendance", "sa-holidays"] },
     ],
