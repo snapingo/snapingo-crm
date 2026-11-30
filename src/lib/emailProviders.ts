@@ -1,15 +1,19 @@
 // Provider plumbing for src/lib/email.ts. Kept free of the database and of
 // `server-only` so the request shape and error handling can be unit-tested.
 
-export type EmailProvider = "brevo" | "resend";
+import nodemailer from "nodemailer";
+
+// "brevo" = Brevo's HTTP API, "smtp" = Brevo's SMTP relay, "resend" = the old provider.
+export type EmailProvider = "brevo" | "smtp" | "resend";
 
 /**
- * Which provider is configured. Brevo wins when its key is present (that is the
- * one being switched to); Resend stays as the fallback so nothing breaks while
- * only the old key exists. null = email is not set up at all.
+ * Which provider is configured. Brevo's API key wins when present, then Brevo's
+ * SMTP login and key, then the old Resend key (so nothing breaks while only that
+ * exists). null = email is not set up at all.
  */
 export function pickEmailProvider(env: Readonly<Record<string, string | undefined>>): EmailProvider | null {
   if (env.BREVO_API_KEY?.trim()) return "brevo";
+  if (env.BREVO_SMTP_LOGIN?.trim() && env.BREVO_SMTP_KEY?.trim()) return "smtp";
   if (env.RESEND_API_KEY?.trim()) return "resend";
   return null;
 }
@@ -91,4 +95,64 @@ export function senderAddressFor(
   const bookings = env.EMAIL_FROM_BOOKINGS?.trim() || DEFAULT_BOOKINGS_ADDRESS;
   const info = env.EMAIL_FROM_INFO?.trim() || DEFAULT_INFO_ADDRESS;
   return BOOKING_KINDS.includes(kind) ? bookings : info;
+}
+
+// ---------------------------------------------------------------------------
+// Brevo over SMTP. Brevo can restrict API keys to listed IP addresses, which
+// does not work from Vercel (its addresses change), so SMTP is the safer way
+// to send from here. The sender address must still be verified in Brevo.
+// ---------------------------------------------------------------------------
+
+const SMTP_HOST = "smtp-relay.brevo.com";
+const SMTP_PORT = 587;
+
+/** A readable reason for an SMTP failure (never includes the login or key). */
+export function smtpErrorMessage(err: unknown): string {
+  const e = (err ?? {}) as { code?: string; responseCode?: number; response?: string; message?: string };
+  const text = `${e.response ?? ""} ${e.message ?? ""}`;
+
+  if (e.code === "EAUTH") {
+    return "Brevo rejected the SMTP login or key. Check BREVO_SMTP_LOGIN and BREVO_SMTP_KEY.";
+  }
+  if (e.code === "ETIMEDOUT" || e.code === "ECONNECTION" || e.code === "ESOCKET" || e.code === "ECONNREFUSED") {
+    return "Could not reach Brevo's mail server. Try again in a moment.";
+  }
+  if (/sender|from address|not valid|not verified|domain/i.test(text)) {
+    return "Brevo refused the sender address. Add and verify it under Senders, domains in Brevo.";
+  }
+  if (e.responseCode === 429 || /limit|quota/i.test(text)) {
+    return "Brevo's sending limit was reached. Try again later.";
+  }
+  return e.responseCode ? `Brevo's mail server refused the message (code ${e.responseCode}).` : "Sending the email failed.";
+}
+
+export async function sendViaSmtp(
+  credentials: { login: string; key: string },
+  input: BrevoInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const transport = nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    secure: false, // port 587 starts plain and upgrades with STARTTLS
+    requireTLS: true,
+    auth: { user: credentials.login, pass: credentials.key },
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 25_000,
+  });
+  try {
+    await transport.sendMail({
+      from: { name: input.senderName, address: input.senderAddress },
+      replyTo: input.replyTo,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })),
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: smtpErrorMessage(err) };
+  } finally {
+    transport.close();
+  }
 }

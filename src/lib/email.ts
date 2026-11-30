@@ -1,6 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
-import { pickEmailProvider, sendViaBrevo, senderAddressFor } from "@/lib/emailProviders";
+import { pickEmailProvider, sendViaBrevo, sendViaSmtp, senderAddressFor } from "@/lib/emailProviders";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { siteConfig } from "@/lib/siteConfig";
@@ -86,16 +86,16 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 
   try {
-    if (pickEmailProvider(process.env) === "brevo") {
-      const result = await sendViaBrevo(process.env.BREVO_API_KEY!.trim(), {
-        senderName: name,
-        senderAddress: address,
-        replyTo,
-        to,
-        subject,
-        html,
-        attachments,
-      });
+    const provider = pickEmailProvider(process.env);
+    if (provider === "brevo" || provider === "smtp") {
+      const message = { senderName: name, senderAddress: address, replyTo, to, subject, html, attachments };
+      const result =
+        provider === "brevo"
+          ? await sendViaBrevo(process.env.BREVO_API_KEY!.trim(), message)
+          : await sendViaSmtp(
+              { login: process.env.BREVO_SMTP_LOGIN!.trim(), key: process.env.BREVO_SMTP_KEY!.trim() },
+              message,
+            );
       if (!result.ok) {
         await log("FAILED", result.error);
         return result;

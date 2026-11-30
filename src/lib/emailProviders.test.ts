@@ -76,3 +76,23 @@ describe("senderAddressFor", () => {
     expect(senderAddressFor("INVOICE", { EMAIL_FROM_BOOKINGS: "   " })).toBe(DEFAULT_BOOKINGS_ADDRESS);
   });
 });
+
+import { smtpErrorMessage } from "./emailProviders";
+
+describe("smtp provider", () => {
+  it("is chosen when the SMTP login and key are both set, after the API key and before Resend", () => {
+    expect(pickEmailProvider({ BREVO_SMTP_LOGIN: "x@smtp-brevo.com", BREVO_SMTP_KEY: "k" })).toBe("smtp");
+    expect(pickEmailProvider({ BREVO_SMTP_LOGIN: "x@smtp-brevo.com" })).toBeNull();
+    expect(pickEmailProvider({ BREVO_SMTP_KEY: "k", RESEND_API_KEY: "re_1" })).toBe("resend");
+    expect(pickEmailProvider({ BREVO_API_KEY: "xkeysib-1", BREVO_SMTP_LOGIN: "a", BREVO_SMTP_KEY: "b" })).toBe("brevo");
+  });
+
+  it("explains failures without leaking credentials", () => {
+    expect(smtpErrorMessage({ code: "EAUTH", message: "Invalid login: 535 secret-key" })).not.toContain("secret-key");
+    expect(smtpErrorMessage({ code: "EAUTH" })).toMatch(/login or key/);
+    expect(smtpErrorMessage({ code: "ETIMEDOUT" })).toMatch(/Could not reach/);
+    expect(smtpErrorMessage({ responseCode: 553, response: "553 Sender is not valid" })).toMatch(/Senders, domains/);
+    expect(smtpErrorMessage({ responseCode: 451 })).toMatch(/code 451/);
+    expect(smtpErrorMessage(undefined)).toBe("Sending the email failed.");
+  });
+});
