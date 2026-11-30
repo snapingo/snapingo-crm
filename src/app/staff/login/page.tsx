@@ -12,6 +12,15 @@ export const metadata: Metadata = {
 // fired for ANY session regardless of role, so visiting this page while
 // signed in as admin silently dropped the visitor into the admin panel
 // instead of ever showing this form).
-export default function StaffLoginPage() {
-  return <LoginScreen portal="STAFF" title="Staff Portal" subtitle="Sign in to the Snapingo staff panel." />;
+export default async function StaffLoginPage({ searchParams }: { searchParams: Promise<{ reset?: string; email?: string }> }) {
+  const { reset, email } = await searchParams;
+  return (
+    <LoginScreen
+      portal="STAFF"
+      title="Staff Portal"
+      subtitle="Sign in to the Snapingo staff panel."
+      notice={reset === "1" ? "Password changed. Sign in with your new password." : undefined}
+      defaultEmail={email && email.length <= 254 ? email : undefined}
+    />
+  );
 }

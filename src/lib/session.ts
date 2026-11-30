@@ -35,6 +35,8 @@ export type SessionPayload = {
   // there. Omitted rather than false so tokens/sessions for everyone else
   // are byte-for-byte what they were before this field existed.
   superAdmin?: true;
+  // Fingerprint of the password the session was created with (see sessionVersion.ts).
+  pv?: string;
 };
 
 async function encrypt(payload: SessionPayload, expiresAt: Date): Promise<string> {
@@ -59,6 +61,7 @@ export async function decrypt(token: string | undefined): Promise<SessionPayload
       role: payload.role as StaffRole,
       jobRole,
       ...(payload.superAdmin === true ? { superAdmin: true as const } : {}),
+      ...(typeof payload.pv === "string" ? { pv: payload.pv } : {}),
     };
   } catch {
     return null;
@@ -70,9 +73,19 @@ export async function createSession(
   role: StaffRole,
   jobRole: StaffJobRole | null,
   superAdmin = false,
+  passwordVersion?: string,
 ): Promise<void> {
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-  const session = await encrypt({ userId, role, jobRole, ...(superAdmin && role === "ADMIN" ? { superAdmin: true as const } : {}) }, expiresAt);
+  const session = await encrypt(
+    {
+      userId,
+      role,
+      jobRole,
+      ...(superAdmin && role === "ADMIN" ? { superAdmin: true as const } : {}),
+      ...(passwordVersion ? { pv: passwordVersion } : {}),
+    },
+    expiresAt,
+  );
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, session, {
     httpOnly: true,

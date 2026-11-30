@@ -14,6 +14,15 @@ export const metadata: Metadata = {
 // (loginAction) still creates a fresh session and redirects to the right
 // panel for whoever just authenticated - this only removes the bounce that
 // happened before any credentials were even entered.
-export default function LoginPage() {
-  return <LoginScreen portal="ADMIN" title="Admin Portal" subtitle="Sign in to the Snapingo admin panel." />;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string; email?: string }> }) {
+  const { reset, email } = await searchParams;
+  return (
+    <LoginScreen
+      portal="ADMIN"
+      title="Admin Portal"
+      subtitle="Sign in to the Snapingo admin panel."
+      notice={reset === "1" ? "Password changed. Sign in with your new password." : undefined}
+      defaultEmail={email && email.length <= 254 ? email : undefined}
+    />
+  );
 }

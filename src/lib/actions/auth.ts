@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import type { StaffRole } from "@/generated/prisma/client";
 import { verifyPassword } from "@/lib/password";
 import { createSession, deleteSession, getSessionPayload } from "@/lib/session";
+import { sessionVersion } from "@/lib/sessionVersion";
 import { checkRateLimit, clientIpFrom } from "@/lib/rateLimit";
 
 export type LoginState = { error: string } | undefined;
@@ -83,7 +84,7 @@ export async function loginAction(portal: StaffRole, _prevState: LoginState, for
     await db.staffUser.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null } });
   }
 
-  await createSession(user.id, user.role, user.jobRole, user.isSuperAdmin);
+  await createSession(user.id, user.role, user.jobRole, user.isSuperAdmin, sessionVersion(user.passwordHash));
   redirect(user.role === "ADMIN" ? "/admin" : "/staff");
 }
 

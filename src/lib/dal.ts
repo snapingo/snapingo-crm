@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getSessionPayload, type SessionPayload } from "@/lib/session";
+import { sessionStillValid } from "@/lib/sessionVersion";
 import type { StaffRole } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { hasFeature, type StaffFeature } from "@/lib/permissions";
@@ -11,7 +12,17 @@ import { getRolePermissions } from "@/lib/rolePermissions";
 // only decrypt the cookie once. Returns null rather than redirecting — use
 // requireSession() below wherever an unauthenticated visitor must be bounced.
 export const getSession = cache(async (): Promise<SessionPayload | null> => {
-  return getSessionPayload();
+  const payload = await getSessionPayload();
+  if (!payload) return null;
+  // The cookie alone is not enough: the account must still exist, be active, keep
+  // its role, and still have the password the session was made with. Otherwise a
+  // deleted or deactivated person (or someone whose password was just reset)
+  // would stay signed in until the cookie expired.
+  const account = await db.staffUser.findUnique({
+    where: { id: payload.userId },
+    select: { isActive: true, role: true, passwordHash: true },
+  });
+  return sessionStillValid(payload, account) ? payload : null;
 });
 
 // The authoritative check for Server Actions (proxy.ts can't run for those).

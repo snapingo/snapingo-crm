@@ -7,10 +7,15 @@ export default function LoginScreen({
   portal,
   title,
   subtitle,
+  notice,
+  defaultEmail,
 }: {
   portal: "ADMIN" | "STAFF";
   title: string;
   subtitle: string;
+  /** A short confirmation shown above the form, such as after a password reset. */
+  notice?: string;
+  defaultEmail?: string;
 }) {
   return (
     <AuthCard
@@ -25,7 +30,12 @@ export default function LoginScreen({
         </Link>
       }
     >
-      <LoginForm portal={portal} />
+      {notice && (
+        <p className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-800" role="status">
+          {notice}
+        </p>
+      )}
+      <LoginForm portal={portal} defaultEmail={defaultEmail} />
     </AuthCard>
   );
 }

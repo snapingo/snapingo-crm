@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/validation/password";
+import { createSession } from "@/lib/session";
+import { sessionVersion } from "@/lib/sessionVersion";
 
 export type FormState = { error: string } | { success: string } | undefined;
 
@@ -33,6 +35,9 @@ export async function changePasswordAction(_prevState: FormState, formData: Form
 
   const passwordHash = await hashPassword(parsed.data.newPassword);
   await db.staffUser.update({ where: { id: session.userId }, data: { passwordHash } });
+  // The new password ends every older session. Give this browser a fresh one,
+  // so changing your own password doesn't sign you out of the page you are on.
+  await createSession(user.id, user.role, user.jobRole, user.isSuperAdmin, sessionVersion(passwordHash));
 
   return { success: "Password updated." };
 }

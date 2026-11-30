@@ -7,9 +7,17 @@ export const RESET_TTL_MINUTES = 30;
 export const WELCOME_TTL_HOURS = 48;
 /** A second request this soon after the last one sends nothing. */
 export const RESEND_AFTER_SECONDS = 120;
-/** At most this many reset requests from one address in the window below. */
-export const MAX_REQUESTS_PER_IP = 5;
+/**
+ * At most this many reset requests from one internet address in the window below.
+ * Generous on purpose: a whole office shares one address, and several people
+ * asking at once is normal. The real brake on one mailbox is RESEND_AFTER_SECONDS.
+ */
+export const MAX_REQUESTS_PER_IP = 30;
 export const IP_WINDOW_MINUTES = 15;
+/** Attempts to use one specific link (a try the password rules turn down counts). */
+export const MAX_ATTEMPTS_PER_LINK = 15;
+/** Attempts to use any links from one internet address in the window. */
+export const MAX_LINK_ATTEMPTS_PER_IP = 100;
 
 export const INVALID_LINK_MESSAGE = "This reset link is not valid or has expired. Ask for a new one.";
 /** The same answer whether or not the email has an account, so the form can't be used to find out who does. */

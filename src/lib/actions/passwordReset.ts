@@ -13,6 +13,8 @@ import { appUrl } from "@/lib/appUrl";
 import {
   IP_WINDOW_MINUTES,
   INVALID_LINK_MESSAGE,
+  MAX_ATTEMPTS_PER_LINK,
+  MAX_LINK_ATTEMPTS_PER_IP,
   MAX_REQUESTS_PER_IP,
   RESEND_AFTER_SECONDS,
   RESET_TTL_MINUTES,
@@ -22,9 +24,13 @@ import {
   newResetToken,
 } from "@/lib/passwordReset";
 
-export type ResetState = { done: true } | { error: string } | undefined;
+export type ResetState =
+  | { done: true; portal?: "ADMIN" | "STAFF"; email?: string }
+  | { error: string }
+  | undefined;
 
 const WINDOW_MS = IP_WINDOW_MINUTES * 60_000;
+const TRY_LATER = "Too many attempts. Try again in a few minutes.";
 
 /**
  * "Forgot password". The answer is the same whether or not the email has an
@@ -36,14 +42,14 @@ export async function requestPasswordResetAction(_prev: ResetState, formData: Fo
   if (!email.includes("@")) return { error: "Enter your email address." };
 
   const ip = clientIpFrom(await headers());
-  const tooMany = { error: "Too many requests. Try again in a few minutes." };
   // Two limits: one that counts across servers (the database) and one that
-  // also covers addresses that don't exist (which never create a row).
-  if (!checkRateLimit(`reset-request:${ip}`, MAX_REQUESTS_PER_IP, WINDOW_MS)) return tooMany;
+  // also covers addresses that don't exist (which never create a row). Both are
+  // high because a whole office shares one address.
+  if (!checkRateLimit(`reset-request:${ip}`, MAX_REQUESTS_PER_IP, WINDOW_MS)) return { error: TRY_LATER };
   const recentFromIp = await db.passwordResetToken.count({
     where: { requestedIp: ip, createdAt: { gte: new Date(Date.now() - WINDOW_MS) } },
   });
-  if (recentFromIp >= MAX_REQUESTS_PER_IP) return tooMany;
+  if (recentFromIp >= MAX_REQUESTS_PER_IP) return { error: TRY_LATER };
 
   const user = await db.staffUser.findUnique({ where: { email }, select: { id: true, name: true, email: true, isActive: true } });
   if (!user?.isActive) return { done: true };
@@ -70,18 +76,26 @@ export async function requestPasswordResetAction(_prev: ResetState, formData: Fo
 
 /** Sets a new password from a link. The link works once. */
 export async function resetPasswordAction(_prev: ResetState, formData: FormData): Promise<ResetState> {
+  const hash = hashFromToken(String(formData.get("token") ?? ""));
+  if (!hash) return { error: INVALID_LINK_MESSAGE };
+
+  // Limited per link, and per address only loosely, so one colleague's wrong
+  // guesses never use up the others' attempts on a shared office connection.
   const ip = clientIpFrom(await headers());
-  if (!checkRateLimit(`reset-use:${ip}`, 10, WINDOW_MS)) return { error: "Too many attempts. Try again in a few minutes." };
+  if (!checkRateLimit(`reset-link:${hash}`, MAX_ATTEMPTS_PER_LINK, WINDOW_MS)) return { error: TRY_LATER };
+  if (!checkRateLimit(`reset-ip:${ip}`, MAX_LINK_ATTEMPTS_PER_IP, WINDOW_MS)) return { error: TRY_LATER };
 
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
-  const hash = hashFromToken(String(formData.get("token") ?? ""));
-  if (!hash) return { error: INVALID_LINK_MESSAGE };
-
   const token = await db.passwordResetToken.findUnique({
     where: { tokenHash: hash },
-    select: { id: true, usedAt: true, expiresAt: true, staffUser: { select: { id: true, email: true, isActive: true } } },
+    select: {
+      id: true,
+      usedAt: true,
+      expiresAt: true,
+      staffUser: { select: { id: true, email: true, role: true, isActive: true } },
+    },
   });
   if (!token || !isUsable(token) || !token.staffUser.isActive) return { error: INVALID_LINK_MESSAGE };
 
@@ -100,6 +114,7 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
       data: { usedAt: now },
     });
     if (claimed.count === 0) return false;
+    // A new password ends every session signed in with the old one (see sessionVersion.ts).
     await tx.staffUser.update({
       where: { id: token.staffUser.id },
       data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
@@ -112,5 +127,7 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
     return true;
   });
 
-  return applied ? { done: true } : { error: INVALID_LINK_MESSAGE };
+  return applied
+    ? { done: true, portal: token.staffUser.role === "ADMIN" ? "ADMIN" : "STAFF", email: token.staffUser.email }
+    : { error: INVALID_LINK_MESSAGE };
 }

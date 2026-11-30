@@ -12,7 +12,7 @@ import { loginAction, type LoginState } from "@/lib/actions/auth";
 type FormResult = (NonNullable<LoginState> & { email?: string }) | undefined;
 const initialState: FormResult = undefined;
 
-export default function LoginForm({ portal }: { portal: StaffRole }) {
+export default function LoginForm({ portal, defaultEmail = "" }: { portal: StaffRole; defaultEmail?: string }) {
   const [state, action, pending] = useActionState(
     async (prevState: FormResult, formData: FormData): Promise<FormResult> => {
       const result = await loginAction(portal, prevState, formData);
@@ -36,7 +36,7 @@ export default function LoginForm({ portal }: { portal: StaffRole }) {
             type="email"
             required
             autoComplete="username"
-            defaultValue={state?.email ?? ""}
+            defaultValue={state?.email ?? defaultEmail}
             className="w-full rounded-xl border border-ink-200 bg-white py-3 pl-11 pr-4 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
             placeholder="Enter your email"
           />

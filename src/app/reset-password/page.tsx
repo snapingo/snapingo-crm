@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AuthCard from "@/components/admin/AuthCard";
 import ResetPasswordForm from "@/components/admin/ResetPasswordForm";
-import { hashFromToken } from "@/lib/passwordReset";
+import { resetLinkAccount } from "@/lib/resetLink";
 import { INVALID_LINK_MESSAGE } from "@/lib/passwordResetConfig";
 
 // The link carries a secret in its address, so it must never leak to another
@@ -15,11 +15,11 @@ export const metadata: Metadata = {
 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;
-  // A link that is not even shaped like ours is turned away here. Whether a
-  // well-shaped one is still valid is only checked when the form is sent.
-  const wellFormed = token !== undefined && hashFromToken(token) !== null;
+  // An old, used or made-up link is turned away here, before anyone types a
+  // password they would then lose.
+  const account = await resetLinkAccount(token);
 
-  if (!wellFormed) {
+  if (!account || !token) {
     return (
       <AuthCard title="Link not valid">
         <p className="mt-8 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">
@@ -37,7 +37,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
 
   return (
     <AuthCard title="Choose a new password">
-      <ResetPasswordForm token={token} />
+      <ResetPasswordForm token={token} email={account.email} />
     </AuthCard>
   );
 }
