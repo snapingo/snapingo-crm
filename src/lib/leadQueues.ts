@@ -13,7 +13,7 @@ export const leadQueues = [
   { id: "followups-due", label: "Follow-ups due", hint: "A follow-up is due today or already overdue" },
   { id: "needs-followup", label: "Needs a follow-up", hint: "Being worked, but nothing is scheduled" },
   { id: "quoted", label: "Quoted", hint: "A quotation has gone out" },
-  { id: "hot", label: "Hot", hint: "Marked \"My Hot\" in a note" },
+  { id: "hot", label: "Hot", hint: "Marked Hot on the lead, or \"My Hot\" in a note" },
 ] as const;
 
 export type LeadQueueId = (typeof leadQueues)[number]["id"];
@@ -47,7 +47,7 @@ export function queueWhere(id: LeadQueueId, now: Date): Prisma.LeadWhereInput {
     case "hot":
       return {
         status: { in: [...OPEN_STATUSES] },
-        notes: { some: { status: "MY_HOT" } },
+        OR: [{ intent: "HOT" }, { notes: { some: { status: "MY_HOT" } } }],
       };
   }
 }

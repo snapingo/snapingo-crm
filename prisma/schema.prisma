@@ -188,6 +188,11 @@ model Lead {
 
   // Staff pin important leads here; per-lead rather than per-user because the
   // team works one shared inbox, not private ones.
+  // How warm the lead is (HOT, WARM or COLD) and when they expect to book. Both are
+  // set by the person working the lead; empty until they say.
+  intent              String?
+  expectedBookingDate DateTime? @db.Date
+
   isFavorite Boolean @default(false)
 
   // Scheduled follow-ups ("call back Friday about the Bali quote").

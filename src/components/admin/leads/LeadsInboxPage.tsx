@@ -18,6 +18,7 @@ import BulkAssignBar, { BULK_FORM_ID, SelectAllLeads } from "@/components/admin/
 import { getSession } from "@/lib/dal";
 import { leadScope } from "@/lib/leads";
 import { leadQueues, parseQueue, queueWhere } from "@/lib/leadQueues";
+import { INTENTS, intentLabels, intentStyles, parseIntent } from "@/lib/leadIntent";
 
 export type LeadsSearchParams = {
   source?: string;
@@ -28,6 +29,7 @@ export type LeadsSearchParams = {
   to?: string;
   favorite?: string;
   queue?: string;
+  intent?: string;
   page?: string;
 };
 
@@ -95,6 +97,8 @@ export default async function LeadsInboxPage({
     conditions.push({ destinationName: { contains: params.destination, mode: "insensitive" } });
   }
   if (params.favorite === "1") conditions.push({ isFavorite: true });
+  const intentFilter = parseIntent(params.intent);
+  if (intentFilter) conditions.push({ intent: intentFilter });
   if (validFrom) conditions.push({ endDate: { gte: validFrom } });
   if (validTo) conditions.push({ startDate: { lte: validTo } });
   if (q) conditions.push(searchFilter(q));
@@ -144,7 +148,7 @@ export default async function LeadsInboxPage({
     : [];
 
   const hasFilters = Boolean(
-    params.source || params.status || q || params.destination || params.from || params.to || params.favorite || queue
+    params.source || params.status || q || params.destination || params.from || params.to || params.favorite || queue || intentFilter
   );
 
   // A queue tab keeps the other filters the user has set and starts at page 1.
@@ -218,6 +222,14 @@ export default async function LeadsInboxPage({
             />
           </div>
         )}
+
+        <div className="w-40">
+          <AutoFilterSelect
+            paramName="intent"
+            placeholder="Any warmth"
+            options={[{ value: "", label: "Any warmth" }, ...INTENTS.map((i) => ({ value: i, label: intentLabels[i] }))]}
+          />
+        </div>
 
         <div className="w-48">
           <AutoFilterSelect
@@ -304,6 +316,11 @@ export default async function LeadsInboxPage({
                     {lead.name || lead.phone || lead.email || "Anonymous"}
                   </Link>
                   {lead.phone && lead.name && <p className="text-xs text-ink-500">{lead.phone}</p>}
+                  {parseIntent(lead.intent) && (
+                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${intentStyles[parseIntent(lead.intent)!]}`}>
+                      {intentLabels[parseIntent(lead.intent)!]}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-ink-700">{sourceLabels[lead.source]}</td>
                 <td className="px-4 py-3 text-ink-700">

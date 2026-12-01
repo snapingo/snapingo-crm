@@ -22,6 +22,8 @@ import LeadNoteForm from "@/components/admin/leads/LeadNoteForm";
 import LeadEditForm from "@/components/admin/leads/LeadEditForm";
 import FollowUpPanel from "@/components/admin/followups/FollowUpPanel";
 import CallsPanel from "@/components/admin/calls/CallsPanel";
+import LeadIntentControl from "@/components/admin/leads/LeadIntentControl";
+import { parseIntent } from "@/lib/leadIntent";
 
 const fmtDate = (d: Date) =>
   d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -220,6 +222,12 @@ export default async function LeadDetailView({ basePath, leadId }: { basePath: s
           </div>
         </div>
       )}
+
+      <LeadIntentControl
+        leadId={lead.id}
+        intent={parseIntent(lead.intent) ?? null}
+        expectedBookingDate={lead.expectedBookingDate ? lead.expectedBookingDate.toISOString().slice(0, 10) : null}
+      />
 
       <FollowUpPanel leadId={lead.id} />
       <CallsPanel leadId={lead.id} />

@@ -35,9 +35,10 @@ describe("queueWhere", () => {
 
   it("quoted and hot", () => {
     expect(queueWhere("quoted", now)).toEqual({ status: "QUOTED" });
+    // Hot is one idea with two ways to say it: marked Hot on the lead, or the older "My Hot" note.
     expect(queueWhere("hot", now)).toEqual({
       status: { in: ["NEW", "ASSIGNED", "CONTACTED", "QUOTED"] },
-      notes: { some: { status: "MY_HOT" } },
+      OR: [{ intent: "HOT" }, { notes: { some: { status: "MY_HOT" } } }],
     });
   });
 
