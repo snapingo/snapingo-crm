@@ -7,6 +7,7 @@ import {
   UserCheck,
   ChartColumnBig,
   ScrollText,
+  Images,
   Award,
   BarChart3,
   BedDouble,
@@ -79,4 +80,5 @@ export const iconMap: Record<IconName, LucideIcon> = {
   "user-check": UserCheck,
   "bar-chart-big": ChartColumnBig,
   "scroll-text": ScrollText,
+  images: Images,
 };

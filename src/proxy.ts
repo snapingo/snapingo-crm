@@ -57,6 +57,8 @@ const staffFeatureRoutes: { prefix: string; feature: StaffFeature }[] = [
   { prefix: "/staff/cms/service-categories", feature: "contentEdit" },
   { prefix: "/staff/cms/trust-logos", feature: "contentEdit" },
   { prefix: "/staff/cms/usps", feature: "contentEdit" },
+  { prefix: "/staff/cms/team", feature: "teamEdit" },
+  { prefix: "/staff/cms/our-work", feature: "workEdit" },
 ];
 
 export default async function proxy(req: NextRequest) {

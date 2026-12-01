@@ -1154,3 +1154,42 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// Website "Our Team" and "Our Work" pages. Written in the CRM by whoever has
+// the matching permission, read by the public website. Team profiles are
+// separate from login accounts on purpose: nothing about a login (email, role)
+// can reach the website.
+// ---------------------------------------------------------------------------
+
+model TeamMember {
+  id          String   @id @default(cuid())
+  name        String
+  // The title shown under the name, e.g. "Travel Expert".
+  role        String
+  bio         String?
+  photo       String
+  // Position on the page, lowest first.
+  order       Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, order])
+}
+
+model WorkStory {
+  id          String    @id @default(cuid())
+  title       String
+  destination String?
+  description String
+  photo       String
+  // When the trip happened (shown as month and year).
+  tripDate    DateTime? @db.Date
+  order       Int       @default(0)
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isPublished, tripDate])
+}

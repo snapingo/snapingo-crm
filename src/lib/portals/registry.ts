@@ -33,6 +33,8 @@ export const navModules: NavModule[] = [
   { id: "service-categories", label: "Homepage Categories", icon: "layout-grid", path: "/cms/service-categories", feature: "contentEdit" },
   { id: "trust-logos", label: "Trust Logos", icon: "award", path: "/cms/trust-logos", feature: "contentEdit" },
   { id: "usps", label: "Why Choose Us", icon: "sparkles", path: "/cms/usps", feature: "contentEdit" },
+  { id: "site-team", label: "Our Team", icon: "users", path: "/cms/team", feature: "teamEdit" },
+  { id: "site-work", label: "Our Work", icon: "images", path: "/cms/our-work", feature: "workEdit" },
 
   // Leads & bookings
   { id: "leads", label: "Leads", icon: "inbox", path: "/leads", feature: "leads", badge: "newLeads" },
@@ -119,6 +121,8 @@ export const portals: Portal[] = [
           "service-categories",
           "trust-logos",
           "usps",
+          "site-team",
+          "site-work",
         ],
       },
       {
@@ -152,6 +156,8 @@ export const portals: Portal[] = [
           "service-categories",
           "trust-logos",
           "usps",
+          "site-team",
+          "site-work",
         ],
       },
       {

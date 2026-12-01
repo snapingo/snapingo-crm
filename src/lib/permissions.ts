@@ -17,7 +17,9 @@ export type StaffFeature =
   | "destinationsEdit"
   | "hotelsEdit"
   | "flightsEdit"
-  | "contentEdit"; // Services / FAQ / Homepage Categories / Trust Logos / USPs
+  | "contentEdit" // Services / FAQ / Homepage Categories / Trust Logos / USPs
+  | "teamEdit" // the website's "Our Team" page
+  | "workEdit"; // the website's "Our Work" page
 
 // Every real feature flag, grouped and ordered the way they're presented on
 // /admin/permissions and in the staff panel nav. Adding a new gated feature
@@ -38,6 +40,8 @@ export const staffFeatureGroups: { heading: string; features: StaffFeature[] }[]
       "blogEdit",
       "reviewsEdit",
       "contentEdit",
+      "teamEdit",
+      "workEdit",
     ],
   },
 ];
@@ -57,6 +61,8 @@ export const featureLabels: Record<StaffFeature, string> = {
   blogEdit: "Blog",
   reviewsEdit: "Reviews",
   contentEdit: "Services, FAQ & Homepage Content",
+  teamEdit: "Our Team (website)",
+  workEdit: "Our Work (website)",
 };
 
 export const featureDescriptions: Record<StaffFeature, string> = {
@@ -72,6 +78,8 @@ export const featureDescriptions: Record<StaffFeature, string> = {
   blogEdit: "Create, edit and delete blog posts.",
   reviewsEdit: "Moderate and manage customer reviews.",
   contentEdit: "Edit Services, FAQ, Homepage Categories, Trust Logos and Why Choose Us.",
+  teamEdit: "Add, edit and remove the people shown on the website's Our Team page.",
+  workEdit: "Add, edit and remove the trip stories shown on the website's Our Work page.",
 };
 
 // Packages/Destinations/Hotels/Flights each have a permanent read-only
@@ -92,8 +100,8 @@ export const featuresWithViewFallback: StaffFeature[] = [
 // deployment (or a role an admin hasn't touched on /admin/permissions yet)
 // starts here, but an admin's actual edits always take priority over this.
 export const defaultRolePermissions: Record<StaffJobRole, StaffFeature[]> = {
-  TRAVEL_EXECUTIVE: ["leads", "leadActivities", "bookings", "completeTrips", "customPackages"],
-  BDE: ["leads", "leadActivities"],
+  TRAVEL_EXECUTIVE: ["leads", "leadActivities", "bookings", "completeTrips", "customPackages", "teamEdit", "workEdit"],
+  BDE: ["leads", "leadActivities", "teamEdit", "workEdit"],
   SOCIAL_MEDIA_EXECUTIVE: [
     "leads",
     "leadActivities",
@@ -103,6 +111,8 @@ export const defaultRolePermissions: Record<StaffJobRole, StaffFeature[]> = {
     "destinationsEdit",
     "hotelsEdit",
     "flightsEdit",
+    "teamEdit",
+    "workEdit",
   ],
   DIGITAL_MARKETING: [
     "leads",
@@ -113,6 +123,8 @@ export const defaultRolePermissions: Record<StaffJobRole, StaffFeature[]> = {
     "blogEdit",
     "hotelsEdit",
     "flightsEdit",
+    "teamEdit",
+    "workEdit",
   ],
 };
 

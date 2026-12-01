@@ -38,6 +38,8 @@ describe("Admin portal sidebar", () => {
           "Homepage Categories | /admin/cms/service-categories",
           "Trust Logos | /admin/cms/trust-logos",
           "Why Choose Us | /admin/cms/usps",
+          "Our Team | /admin/cms/team",
+          "Our Work | /admin/cms/our-work",
         ],
       },
       {
@@ -119,6 +121,8 @@ describe("Sales portal sidebar", () => {
           "Homepage Categories | /staff/cms/service-categories",
           "Trust Logos | /staff/cms/trust-logos",
           "Why Choose Us | /staff/cms/usps",
+          "Our Team | /staff/cms/team",
+          "Our Work | /staff/cms/our-work",
         ],
       },
       settings,
@@ -139,6 +143,7 @@ describe("Sales portal sidebar", () => {
           "Cancelled Leads | /staff/leads-cancelled",
         ],
       },
+      { heading: "Content", items: ["Our Team | /staff/cms/team", "Our Work | /staff/cms/our-work"] },
       {
         heading: "Reference",
         items: [
@@ -175,6 +180,8 @@ describe("Sales portal sidebar", () => {
           "Flights | /staff/cms/flights",
           "Blog | /staff/cms/blog",
           "Reviews | /staff/reviews",
+          "Our Team | /staff/cms/team",
+          "Our Work | /staff/cms/our-work",
         ],
       },
       settings,
@@ -185,6 +192,7 @@ describe("Sales portal sidebar", () => {
     expect(shape(buildNav(sales, { can: can(defaultRolePermissions.TRAVEL_EXECUTIVE) }))).toEqual([
       dashboard,
       { heading: "Leads & Bookings", items: leadsBookingsAll },
+      { heading: "Content", items: ["Our Team | /staff/cms/team", "Our Work | /staff/cms/our-work"] },
       {
         heading: "Reference",
         items: [
