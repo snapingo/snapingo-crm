@@ -20,7 +20,11 @@ function revalidateLead(leadId?: string) {
   revalidatePath("/admin/activities");
   revalidatePath("/admin");
   revalidatePath("/staff");
+  revalidatePath("/super-admin/leads");
+  revalidatePath("/super-admin/activities");
+  revalidatePath("/super-admin");
   if (leadId) {
+    revalidatePath(`/super-admin/leads/${leadId}`);
     revalidatePath(`/admin/leads/${leadId}`);
     revalidatePath(`/staff/leads/${leadId}`);
   }

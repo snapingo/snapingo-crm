@@ -60,7 +60,7 @@ export const navModules: NavModule[] = [
 
   // Administration
   { id: "team", label: "Staff Accounts", icon: "users", path: "/team" },
-  { id: "permissions", label: "Staff Access", icon: "shield-check", path: "/permissions" },
+  { id: "permissions", label: "Role Permissions", icon: "shield-check", path: "/permissions" },
   { id: "settings", label: "Settings", icon: "settings", path: "/settings" },
 
   // Sales portal: read-only reference browse, shown to roles that cannot
@@ -78,7 +78,7 @@ export const navModules: NavModule[] = [
   { id: "sa-audit", label: "Audit Log", icon: "scroll-text", path: "/audit" },
   { id: "sa-attendance", label: "Team Attendance", icon: "user-check", path: "/attendance", badge: "approvalsPending" },
   { id: "sa-holidays", label: "Holidays", icon: "calendar-off", path: "/holidays" },
-  { id: "sa-access", label: "Staff Access", icon: "shield-check", path: "", absolutePath: "/admin/permissions" },
+  { id: "sa-access", label: "Role Permissions", icon: "shield-check", path: "", absolutePath: "/admin/permissions" },
 ];
 
 export const portals: Portal[] = [
@@ -91,15 +91,14 @@ export const portals: Portal[] = [
     groups: [
       { id: "home", moduleIds: ["dashboard"] },
       {
-        id: "leads-bookings",
-        heading: "Leads & Bookings",
+        id: "leads",
+        heading: "Leads & Follow-ups",
+        moduleIds: ["leads", "follow-ups", "calls", "lead-activities", "leads-converted", "leads-cancelled"],
+      },
+      {
+        id: "bookings",
+        heading: "Bookings & Trips",
         moduleIds: [
-          "leads",
-          "follow-ups",
-          "calls",
-          "lead-activities",
-          "leads-converted",
-          "leads-cancelled",
           "bookings",
           "invoices",
           "trips-ongoing",
@@ -163,15 +162,14 @@ export const portals: Portal[] = [
         ],
       },
       {
-        id: "leads-bookings",
-        heading: "Leads & Bookings",
+        id: "leads",
+        heading: "Leads & Follow-ups",
+        moduleIds: ["leads", "follow-ups", "calls", "lead-activities", "leads-converted", "leads-cancelled"],
+      },
+      {
+        id: "bookings",
+        heading: "Bookings & Trips",
         moduleIds: [
-          "leads",
-          "follow-ups",
-          "calls",
-          "lead-activities",
-          "leads-converted",
-          "leads-cancelled",
           "bookings",
           "trips-ongoing",
           "trips-upcoming",
@@ -193,11 +191,22 @@ export const portals: Portal[] = [
     loginPath: "/admin/login",
     groups: [
       { id: "home", moduleIds: ["dashboard"] },
+      {
+        id: "sales",
+        heading: "Leads & Follow-ups",
+        moduleIds: ["leads", "follow-ups", "calls", "lead-activities", "leads-converted", "leads-cancelled"],
+      },
+      {
+        id: "team",
+        heading: "Team",
+        moduleIds: ["sa-attendance", "sa-holidays", "performance", "sa-staff", "sa-access"],
+      },
+      {
+        id: "money",
+        heading: "Reports & Payroll",
+        moduleIds: ["sa-reports", "sa-payroll", "sa-audit", "call-export"],
+      },
       { id: "platform", heading: "Platform", moduleIds: ["sa-portals"] },
-      { id: "reports", heading: "Reports", moduleIds: ["sa-reports", "sa-audit"] },
-      { id: "payroll", heading: "Payroll", moduleIds: ["sa-payroll"] },
-      { id: "people", heading: "People & Access", moduleIds: ["sa-staff", "sa-access"] },
-      { id: "attendance", heading: "Attendance", moduleIds: ["sa-attendance", "sa-holidays"] },
     ],
   },
 ];

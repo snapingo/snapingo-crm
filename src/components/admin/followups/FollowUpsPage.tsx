@@ -18,7 +18,7 @@ export default async function FollowUpsPage({
   basePath,
   searchParams,
 }: {
-  basePath: "/admin" | "/staff";
+  basePath: "/admin" | "/staff" | "/super-admin";
   searchParams: Promise<FollowUpsSearchParams>;
 }) {
   const { view } = await searchParams;

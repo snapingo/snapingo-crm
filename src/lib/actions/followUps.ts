@@ -20,12 +20,13 @@ import type { FormState } from "@/lib/actions/admin-leads";
 // it doesn't know.
 
 function revalidateFollowUps(leadId: string) {
-  for (const base of ["/admin", "/staff"]) {
+  for (const base of ["/admin", "/staff", "/super-admin"]) {
     revalidatePath(`${base}/follow-ups`);
     revalidatePath(`${base}/leads/${leadId}`);
     revalidatePath(base);
   }
   revalidatePath("/admin/activities");
+  revalidatePath("/super-admin/activities");
 }
 
 async function actorName(userId: string): Promise<string> {

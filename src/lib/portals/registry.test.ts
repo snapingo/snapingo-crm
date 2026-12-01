@@ -43,7 +43,7 @@ describe("Admin portal sidebar", () => {
         ],
       },
       {
-        heading: "Leads & Bookings",
+        heading: "Leads & Follow-ups",
         items: [
           "Leads | /admin/leads",
           "Follow-ups | /admin/follow-ups",
@@ -51,6 +51,11 @@ describe("Admin portal sidebar", () => {
           "Lead Activities | /admin/activities",
           "Converted Leads | /admin/leads-converted",
           "Cancelled Leads | /admin/leads-cancelled",
+        ],
+      },
+      {
+        heading: "Bookings & Trips",
+        items: [
           "Booking Management | /admin/bookings",
           "Ongoing Trips | /admin/trips-ongoing",
           "Upcoming Trips | /admin/trips-upcoming",
@@ -68,7 +73,7 @@ describe("Admin portal sidebar", () => {
         heading: "Admin",
         items: [
           "Staff Accounts | /admin/team",
-          "Staff Access | /admin/permissions",
+          "Role Permissions | /admin/permissions",
           "Attendance | /admin/attendance",
           "My Payslips | /admin/payslips",
           "Settings | /admin/settings",
@@ -87,13 +92,15 @@ describe("Admin portal sidebar", () => {
 describe("Sales portal sidebar", () => {
   const sales = getPortal("sales");
 
-  const leadsBookingsAll = [
+  const leadsAll = [
     "Leads | /staff/leads",
     "Follow-ups | /staff/follow-ups",
     "Calls | /staff/calls",
     "Lead Activities | /staff/activities",
     "Converted Leads | /staff/leads-converted",
     "Cancelled Leads | /staff/leads-cancelled",
+  ];
+  const bookingsAll = [
     "Booking Management | /staff/bookings",
     "Invoices | /staff/invoices",
     "Ongoing Trips | /staff/trips-ongoing",
@@ -107,7 +114,8 @@ describe("Sales portal sidebar", () => {
   it("shows an ADMIN visiting /staff everything, with no reference section", () => {
     expect(shape(buildNav(sales, { can: () => true }))).toEqual([
       dashboard,
-      { heading: "Leads & Bookings", items: leadsBookingsAll },
+      { heading: "Leads & Follow-ups", items: leadsAll },
+      { heading: "Bookings & Trips", items: bookingsAll },
       {
         heading: "Content",
         items: [
@@ -134,7 +142,7 @@ describe("Sales portal sidebar", () => {
     expect(shape(buildNav(sales, { can: can(defaultRolePermissions.BDE) }))).toEqual([
       dashboard,
       {
-        heading: "Leads & Bookings",
+        heading: "Leads & Follow-ups",
         items: [
           "Leads | /staff/leads",
     "Follow-ups | /staff/follow-ups",
@@ -162,7 +170,7 @@ describe("Sales portal sidebar", () => {
     expect(shape(buildNav(sales, { can: can(defaultRolePermissions.SOCIAL_MEDIA_EXECUTIVE) }))).toEqual([
       dashboard,
       {
-        heading: "Leads & Bookings",
+        heading: "Leads & Follow-ups",
         items: [
           "Leads | /staff/leads",
     "Follow-ups | /staff/follow-ups",
@@ -192,7 +200,8 @@ describe("Sales portal sidebar", () => {
   it("matches the Travel Executive role: bookings and quotations, reference for the rest", () => {
     expect(shape(buildNav(sales, { can: can(defaultRolePermissions.TRAVEL_EXECUTIVE) }))).toEqual([
       dashboard,
-      { heading: "Leads & Bookings", items: leadsBookingsAll },
+      { heading: "Leads & Follow-ups", items: leadsAll },
+      { heading: "Bookings & Trips", items: bookingsAll },
       { heading: "Content", items: ["Our Team | /staff/cms/team", "Our Work | /staff/cms/our-work"] },
       {
         heading: "Reference",
@@ -234,14 +243,37 @@ describe("Super Admin portal sidebar", () => {
   it("lists the platform and access shortcuts", () => {
     expect(shape(buildNav(getPortal("super-admin")))).toEqual([
       { items: ["Dashboard | /super-admin"] },
-      { heading: "Platform", items: ["Portals & Modules | /super-admin/portals"] },
-      { heading: "Reports", items: ["Reports | /super-admin/reports", "Audit Log | /super-admin/audit"] },
-      { heading: "Payroll", items: ["Payroll | /super-admin/payroll"] },
       {
-        heading: "People & Access",
-        items: ["Staff Accounts | /admin/team", "Staff Access | /admin/permissions"],
+        heading: "Leads & Follow-ups",
+        items: [
+          "Leads | /super-admin/leads",
+          "Follow-ups | /super-admin/follow-ups",
+          "Calls | /super-admin/calls",
+          "Lead Activities | /super-admin/activities",
+          "Converted Leads | /super-admin/leads-converted",
+          "Cancelled Leads | /super-admin/leads-cancelled",
+        ],
       },
-      { heading: "Attendance", items: ["Team Attendance | /super-admin/attendance", "Holidays | /super-admin/holidays"] },
+      {
+        heading: "Team",
+        items: [
+          "Team Attendance | /super-admin/attendance",
+          "Holidays | /super-admin/holidays",
+          "Performance | /super-admin/performance",
+          "Staff Accounts | /admin/team",
+          "Role Permissions | /admin/permissions",
+        ],
+      },
+      {
+        heading: "Reports & Payroll",
+        items: [
+          "Reports | /super-admin/reports",
+          "Payroll | /super-admin/payroll",
+          "Audit Log | /super-admin/audit",
+          "Call Export | /super-admin/call-export",
+        ],
+      },
+      { heading: "Platform", items: ["Portals & Modules | /super-admin/portals"] },
     ]);
   });
 });

@@ -6,6 +6,8 @@ import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
 import { getPortal, switcherLinks } from "@/lib/portals/registry";
 import { countApprovalsPending } from "@/lib/attendanceData";
+import { countFollowUpsDue } from "@/lib/followUpQueries";
+import { db } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Super Admin | Snapingo",
@@ -19,17 +21,19 @@ export default async function SuperAdminLayout({ children }: { children: ReactNo
   const session = await requireSuperAdmin();
   const portal = getPortal("super-admin");
   // Only the sidebar badge: the page still opens if this one count fails.
-  const approvalsPending = await countApprovalsPending().catch(() => 0);
+  const [approvalsPending, newLeads, followUpsDue] = await Promise.all([
+    countApprovalsPending().catch(() => 0),
+    db.lead.count({ where: { status: "NEW" } }).catch(() => 0),
+    countFollowUpsDue(session).catch(() => 0),
+  ]);
 
   return (
     <PanelShell
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
       rootHref={portal.basePath}
-      sections={buildNav(portal, { badges: { approvalsPending } })}
+      sections={buildNav(portal, { badges: { approvalsPending, newLeads, followUpsDue } })}
       switcher={switcherLinks("super-admin", { role: "ADMIN", superAdmin: session.superAdmin })}
-      // This portal has no leads pages; the notification bell opens them in the Admin portal.
-      leadsBasePath="/admin/leads"
     >
       {children}
     </PanelShell>

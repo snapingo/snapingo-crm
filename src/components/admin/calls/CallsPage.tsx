@@ -34,7 +34,7 @@ export default async function CallsPage({
   basePath,
   searchParams,
 }: {
-  basePath: "/admin" | "/staff";
+  basePath: "/admin" | "/staff" | "/super-admin";
   searchParams: Promise<CallsSearchParams>;
 }) {
   const params = await searchParams;

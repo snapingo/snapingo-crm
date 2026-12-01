@@ -15,7 +15,7 @@ import type { FormState } from "@/lib/actions/admin-leads";
 // that table with a client that doesn't know any newer activity type.
 
 function revalidateCalls(leadId?: string) {
-  for (const base of ["/admin", "/staff"]) {
+  for (const base of ["/admin", "/staff", "/super-admin"]) {
     revalidatePath(`${base}/calls`);
     revalidatePath(base);
     if (leadId) revalidatePath(`${base}/leads/${leadId}`);

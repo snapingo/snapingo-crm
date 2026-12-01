@@ -104,11 +104,12 @@ export async function bulkAssignLeadsAction(_prev: FormState, formData: FormData
     }
   }
 
-  for (const base of ["/admin", "/staff"]) {
+  for (const base of ["/admin", "/staff", "/super-admin"]) {
     revalidatePath(`${base}/leads`);
     revalidatePath(base);
   }
   revalidatePath("/admin/activities");
+  revalidatePath("/super-admin/activities");
 
   await audit(session, { action: "lead.bulk_assign", entity: "lead", summary: target ? `Gave ${plan.moving.length} lead${plan.moving.length === 1 ? "" : "s"} to ${target.name}` : `Took ${plan.moving.length} lead${plan.moving.length === 1 ? "" : "s"} off whoever held them` });
   const skipped = parsed.ids.length - plan.moving.length;
