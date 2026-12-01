@@ -8,6 +8,7 @@ import { verifyPassword } from "@/lib/password";
 import { createSession, deleteSession, getSessionPayload } from "@/lib/session";
 import { sessionVersion } from "@/lib/sessionVersion";
 import { checkRateLimit, clientIpFrom } from "@/lib/rateLimit";
+import { audit } from "@/lib/audit";
 
 export type LoginState = { error: string } | undefined;
 
@@ -69,6 +70,7 @@ export async function loginAction(portal: StaffRole, _prevState: LoginState, for
   if (!user || !user.isActive || !passwordOk || !portalOk) {
     if (user && user.isActive) {
       const attempts = user.failedLoginAttempts + 1;
+      if (attempts >= MAX_FAILED_ATTEMPTS) await audit(user.id, { action: "auth.locked", entity: "staff", entityId: user.id, summary: `Account locked after ${MAX_FAILED_ATTEMPTS} wrong passwords (from ${ip})` });
       await db.staffUser.update({
         where: { id: user.id },
         data:
@@ -85,6 +87,7 @@ export async function loginAction(portal: StaffRole, _prevState: LoginState, for
   }
 
   await createSession(user.id, user.role, user.jobRole, user.isSuperAdmin, sessionVersion(user.passwordHash));
+  await audit(user.id, { action: "auth.login", entity: "staff", entityId: user.id, summary: `Signed in to the ${user.role === "ADMIN" ? "admin" : "staff"} portal from ${ip}` });
   redirect(user.role === "ADMIN" ? "/admin" : "/staff");
 }
 

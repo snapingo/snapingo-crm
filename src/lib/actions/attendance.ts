@@ -21,6 +21,7 @@ import {
 } from "@/lib/attendanceRules";
 import { readGrid, ImportFileError } from "@/lib/leadImportFile";
 import type { FormState } from "@/lib/actions/admin-leads";
+import { audit } from "@/lib/audit";
 
 // Anyone signed in can mark their own attendance; deciding on requests and
 // changing the office or shift is for Super Admins only (requireSuperAdmin
@@ -206,6 +207,8 @@ export async function decideRemoteAction(id: string, decision: "APPROVED" | "REJ
     data: { state: decision, decidedById: session.userId, decidedAt: new Date() },
   });
   if (changed.count === 0) return { error: "Someone else just answered this." };
+  const who = await db.staffUser.findUnique({ where: { id: request.userId }, select: { name: true } });
+  await audit(session, { action: "attendance.remote_decide", entity: "staff", entityId: request.userId, summary: `${decision === "APPROVED" ? "Approved" : "Rejected"} ${who?.name ?? "a person"}'s request to check in from outside the office` });
   refresh();
   return { success: decision === "APPROVED" ? "Approved for today." : "Rejected." };
 }
@@ -278,6 +281,8 @@ export async function decideLeaveAction(id: string, decision: "APPROVED" | "REJE
     data: { state: decision, decidedById: session.userId, decidedAt: new Date(), decisionNote: note?.trim().slice(0, 300) || null },
   });
   if (changed.count === 0) return { error: `This request was already ${leave.state.toLowerCase()}.` };
+  const who = await db.staffUser.findUnique({ where: { id: leave.userId }, select: { name: true } });
+  await audit(session, { action: "attendance.leave_decide", entity: "leave", entityId: id, summary: `${decision === "APPROVED" ? "Approved" : "Rejected"} the leave of ${who?.name ?? "a person"}` });
   refresh();
   return { success: decision === "APPROVED" ? "Leave approved." : "Leave rejected." };
 }
@@ -296,7 +301,7 @@ const settingsSchema = z.object({
 });
 
 export async function saveAttendanceSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
   const parsed = settingsSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   if (clockMinutes(parsed.data.shiftEnd)! <= clockMinutes(parsed.data.shiftStart)!) return { error: "The shift must end after it starts." };
@@ -306,29 +311,32 @@ export async function saveAttendanceSettingsAction(_prev: FormState, formData: F
     where: { id: "default" },
     data: { ...parsed.data, weeklyOffDays: [...new Set(weeklyOffDays)] },
   });
+  await audit(session, { action: "attendance.settings", entity: "settings", summary: `Changed the shift to ${parsed.data.shiftStart}-${parsed.data.shiftEnd}, grace ${parsed.data.graceMinutes} min, office radius ${parsed.data.officeRadiusM} m` });
   refresh();
   return { success: "Saved." };
 }
 
 /** Stores where the office is, from a Super Admin standing in it. */
 export async function setOfficeLocationAction(formData: FormData): Promise<FormState> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
   const reading = readingFrom(formData);
   if (!reading) return { error: "Could not read your location. Allow location access and try again." };
   if (reading.accuracy > 50) return { error: `Your location is only accurate to ${Math.round(reading.accuracy)} m. Go near a window, wait a few seconds and try again (needs 50 m or better).` };
   await getAttendanceSettings();
   await db.attendanceSetting.update({ where: { id: "default" }, data: { officeLat: reading.lat, officeLng: reading.lng } });
+  await audit(session, { action: "attendance.office_location", entity: "settings", summary: "Set the office location from their current position" });
   refresh();
   return { success: `Office location saved (accurate to ${Math.round(reading.accuracy)} m).` };
 }
 
 export async function saveAssignmentSettingsAction(formData: FormData): Promise<FormState> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
   await getAttendanceSettings();
   await db.attendanceSetting.update({
     where: { id: "default" },
     data: { roundRobinEnabled: formData.get("roundRobinEnabled") === "on", roundRobinSkipAbsent: formData.get("roundRobinSkipAbsent") === "on" },
   });
+  await audit(session, { action: "assignment.round_robin", entity: "settings", summary: `Round robin ${formData.get("roundRobinEnabled") === "on" ? "switched on" : "switched off"}${formData.get("roundRobinSkipAbsent") === "on" ? ", skipping people who are absent or on leave" : ""}` });
   refresh();
   return { success: "Saved." };
 }
@@ -336,26 +344,29 @@ export async function saveAssignmentSettingsAction(formData: FormData): Promise<
 // ---------------------------------------------------------------- holidays
 
 export async function addHolidayAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
   const date = String(formData.get("date") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   if (!isRealDate(date)) return { error: "Choose the date." };
   if (name.length < 2) return { error: "Give the holiday a name." };
   await db.holiday.upsert({ where: { date: asDate(date) }, update: { name: name.slice(0, 120) }, create: { date: asDate(date), name: name.slice(0, 120) } });
+  await audit(session, { action: "holiday.save", entity: "holiday", summary: `Saved the holiday ${name.slice(0, 120)} on ${date}` });
   refresh();
   return { success: "Holiday saved." };
 }
 
 export async function deleteHolidayAction(id: string): Promise<FormState> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
+  const gone = await db.holiday.findUnique({ where: { id }, select: { name: true, date: true } });
   await db.holiday.deleteMany({ where: { id } });
+  if (gone) await audit(session, { action: "holiday.delete", entity: "holiday", entityId: id, summary: `Removed the holiday ${gone.name} (${gone.date.toISOString().slice(0, 10)})` });
   refresh();
   return { success: "Holiday removed." };
 }
 
 /** CSV or Excel with "date, name" rows. Dates already in the list are updated, not doubled. */
 export async function importHolidaysAction(formData: FormData): Promise<FormState> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV or Excel file." };
   if (file.size > 1024 * 1024) return { error: "The file is bigger than 1 MB." };
@@ -365,6 +376,7 @@ export async function importHolidaysAction(formData: FormData): Promise<FormStat
     await db.$transaction(
       rows.map((r) => db.holiday.upsert({ where: { date: asDate(r.date) }, update: { name: r.name }, create: { date: asDate(r.date), name: r.name } })),
     );
+    await audit(session, { action: "holiday.import", entity: "holiday", summary: `Imported ${rows.length} holiday${rows.length === 1 ? "" : "s"} from ${file.name}` });
     refresh();
     const skipped = problems.length ? ` ${problems.length} row(s) skipped (row ${problems[0].row}: ${problems[0].problem}).` : "";
     return { success: `${rows.length} holiday${rows.length === 1 ? "" : "s"} saved.${skipped}` };

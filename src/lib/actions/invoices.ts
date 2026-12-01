@@ -10,6 +10,7 @@ import {
   findInstallmentIssue,
   invoiceSchema,
 } from "@/lib/validation/invoice";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
@@ -83,6 +84,7 @@ export async function saveInvoiceAction(
     },
   });
 
+  await audit(session, { action: "invoice.save", entity: "booking", entityId: bookingId, summary: `Saved the invoice for booking ${booking.tripId ?? bookingId}` });
   const basePath = basePathFor(session);
   revalidatePath(`${basePath}/invoices`);
   revalidatePath(`${basePath}/bookings/${bookingId}`);

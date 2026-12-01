@@ -64,6 +64,7 @@ model StaffUser {
   passwordResetTokens PasswordResetToken[]
   callLogs            CallLog[]
   attendance          Attendance[]
+  auditLogs           AuditLog[]            @relation("AuditActor")
   remoteRequests      RemoteSigninRequest[] @relation("RemoteRequestUser")
   remoteDecided       RemoteSigninRequest[] @relation("RemoteRequestDecider")
   leaveRequests       LeaveRequest[]        @relation("LeaveUser")
@@ -1125,4 +1126,23 @@ model LeaveRequest {
 
   @@index([state, createdAt])
   @@index([userId, fromDate])
+}
+
+// Who did what. One row per meaningful change. The actor's name is copied in so
+// the log still reads correctly if the account is later renamed or removed.
+model AuditLog {
+  id        String     @id @default(cuid())
+  actor     StaffUser? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId   String?
+  actorName String
+  // Dotted, lower case: "lead.status", "staff.create", "attendance.leave_decide"
+  action    String
+  entity    String?
+  entityId  String?
+  summary   String
+  createdAt DateTime   @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
 }

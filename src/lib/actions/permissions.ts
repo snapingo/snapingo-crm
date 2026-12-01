@@ -7,13 +7,14 @@ import { setAllRolePermissions } from "@/lib/rolePermissions";
 import { rolePermissionsSchema } from "@/lib/validation/permissions";
 import type { StaffFeature } from "@/lib/permissions";
 import type { StaffJobRole } from "@/generated/prisma/enums";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
 export async function saveRolePermissionsAction(_prevState: FormState, formData: FormData): Promise<FormState> {
   // Admin only - this changes what every staff account of a given job role
   // can reach, not just the caller's own access.
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
 
   let raw: unknown;
   try {
@@ -28,6 +29,7 @@ export async function saveRolePermissionsAction(_prevState: FormState, formData:
   }
 
   await setAllRolePermissions(parsed.data as Record<StaffJobRole, StaffFeature[]>);
+  await audit(session, { action: "permissions.save", entity: "permissions", summary: "Changed what each staff role can access" });
 
   // Nothing outside /admin/permissions itself needs revalidating: the staff
   // panel's nav and every requireStaffFeature() check already read the

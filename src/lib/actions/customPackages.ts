@@ -12,6 +12,7 @@ import { withNewTripId } from "@/lib/tripIdServer";
 import { getGstPercent } from "@/lib/settings";
 import { priceLinesGst, priceLinesTotal } from "@/lib/priceLines";
 import { formatDuration } from "@/lib/durationHelpers";
+import { audit } from "@/lib/audit";
 
 // `savedPath` instead of a server-side redirect: the form keeps a browser
 // draft and must only drop it once the save has really gone through, which
@@ -240,6 +241,7 @@ export async function saveCustomPackageAction(
     });
   }
 
+  await audit(session, { action: "quotation.save", entity: "quotation", entityId: saved.id, summary: `Saved a quotation${leadId ? " for a lead" : ""}` });
   const basePath = basePathFor(session);
   revalidatePath(`${basePath}/custom-packages`);
   revalidatePath(`${basePath}/custom-packages/${saved.id}`);
@@ -269,12 +271,14 @@ export async function deleteCustomPackageAction(id: string): Promise<void> {
     where: { id },
     data: { deletedAt: new Date(), deletedById: session.userId },
   });
+  await audit(session, { action: "quotation.delete", entity: "quotation", entityId: id, summary: "Archived a quotation" });
   revalidatePath(`${basePathFor(session)}/custom-packages`);
 }
 
 /** Brings an archived ("deleted") quotation back. Admin only. */
 export async function restoreCustomPackageAction(id: string): Promise<void> {
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
   await db.customPackage.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
+  await audit(session, { action: "quotation.restore", entity: "quotation", entityId: id, summary: "Restored an archived quotation" });
   for (const panel of ["/admin", "/staff"]) revalidatePath(`${panel}/custom-packages`);
 }

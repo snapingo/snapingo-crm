@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
 import { deleteBlob, isPrivateBlobConfigured, uploadDocument } from "@/lib/blob";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | { success: string } | undefined;
 
@@ -54,12 +55,13 @@ export async function uploadVoucherAction(
     },
   });
 
+  await audit(session, { action: "voucher.upload", entity: "booking", entityId: bookingId, summary: `Uploaded the file ${file.name.slice(0, 120)} to a booking` });
   revalidateBooking(bookingId);
   return { success: "Voucher uploaded." };
 }
 
 export async function deleteVoucherAction(voucherId: string): Promise<void> {
-  await requireStaffFeature("bookings");
+  const session = await requireStaffFeature("bookings");
 
   const voucher = await db.bookingVoucher.findUnique({
     where: { id: voucherId },
@@ -72,6 +74,7 @@ export async function deleteVoucherAction(voucherId: string): Promise<void> {
   // gone, which is the right way round - an orphaned file costs storage, an
   // orphaned row shows staff a download link that 404s.
   await db.bookingVoucher.delete({ where: { id: voucherId } });
+  await audit(session, { action: "voucher.delete", entity: "booking", entityId: voucher.bookingId, summary: "Removed a file from a booking" });
   await deleteBlob(voucher.blobUrl);
 
   revalidateBooking(voucher.bookingId);

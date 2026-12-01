@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
 import { hashPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/validation/password";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
@@ -25,7 +26,7 @@ const createStaffSchema = z
   });
 
 export async function createStaffAction(_prevState: FormState, formData: FormData): Promise<FormState> {
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
   const parsed = createStaffSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
 
@@ -33,7 +34,7 @@ export async function createStaffAction(_prevState: FormState, formData: FormDat
   if (existing) return { error: "An account with this email already exists." };
 
   const passwordHash = await hashPassword(parsed.data.password);
-  await db.staffUser.create({
+  const created = await db.staffUser.create({
     data: {
       name: parsed.data.name,
       email: parsed.data.email,
@@ -43,6 +44,7 @@ export async function createStaffAction(_prevState: FormState, formData: FormDat
     },
   });
 
+  await audit(session, { action: "staff.create", entity: "staff", entityId: created.id, summary: `Created the ${parsed.data.role === "ADMIN" ? "admin" : "staff"} account for ${parsed.data.name} (${parsed.data.email})` });
   revalidatePath("/admin/team");
   return undefined;
 }
@@ -57,18 +59,20 @@ const jobRoleValues = ["TRAVEL_EXECUTIVE", "BDE", "SOCIAL_MEDIA_EXECUTIVE", "DIG
 // directly though, so a stale session can't actually mutate anything the new
 // jobRole disallows - only page visibility lags.
 export async function updateStaffJobRoleAction(id: string, jobRole: (typeof jobRoleValues)[number]): Promise<void> {
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
   if (!jobRoleValues.includes(jobRole)) return;
-  const target = await db.staffUser.findUnique({ where: { id }, select: { role: true } });
+  const target = await db.staffUser.findUnique({ where: { id }, select: { role: true, name: true, jobRole: true } });
   if (target?.role !== "STAFF") return;
   await db.staffUser.update({ where: { id }, data: { jobRole } });
+  await audit(session, { action: "staff.job_role", entity: "staff", entityId: id, summary: `Changed ${target.name}'s job role from ${target.jobRole ?? "none"} to ${jobRole}` });
   revalidatePath("/admin/team");
 }
 
 export async function toggleStaffActiveAction(id: string, isActive: boolean): Promise<void> {
   const session = await requireSession(["ADMIN"]);
   if (session.userId === id) return; // can't deactivate yourself
-  await db.staffUser.update({ where: { id }, data: { isActive } });
+  const person = await db.staffUser.update({ where: { id }, data: { isActive }, select: { name: true } });
+  await audit(session, { action: isActive ? "staff.activate" : "staff.deactivate", entity: "staff", entityId: id, summary: `${isActive ? "Re-activated" : "Deactivated"} the account of ${person.name}` });
   revalidatePath("/admin/team");
 }
 
@@ -78,10 +82,11 @@ const resetPasswordSchema = z.object({
 });
 
 export async function resetStaffPasswordAction(formData: FormData): Promise<FormState> {
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
   const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the password." };
   const passwordHash = await hashPassword(parsed.data.password);
-  await db.staffUser.update({ where: { id: parsed.data.userId }, data: { passwordHash } });
+  const person = await db.staffUser.update({ where: { id: parsed.data.userId }, data: { passwordHash }, select: { name: true } });
+  await audit(session, { action: "staff.password_reset", entity: "staff", entityId: parsed.data.userId, summary: `Set a new password for ${person.name}` });
   revalidatePath("/admin/team");
 }

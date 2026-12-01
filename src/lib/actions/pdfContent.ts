@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
 import { settingDefinitions, settingKeys, type SettingKey } from "@/lib/settings";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | { success: string } | undefined;
 
@@ -26,7 +27,7 @@ export async function savePdfContentAction(
   _prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
 
   const settings: { key: SettingKey; value: string }[] = [];
   for (const key of settingKeys) {
@@ -58,6 +59,7 @@ export async function savePdfContentAction(
     )
   );
 
+  await audit(session, { action: "settings.pdf_content", entity: "settings", summary: "Changed the quotation PDF content" });
   revalidatePath("/admin/settings");
   // The operation-head contact prints on every package's PDF.
   await revalidatePublic("/packages", "layout");

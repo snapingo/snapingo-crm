@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
 import type { SessionPayload } from "@/lib/session";
 import { testimonialSchema } from "@/lib/validation/testimonial";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
@@ -22,7 +23,8 @@ export async function createTestimonialAction(_prevState: FormState, formData: F
   const parsed = parseForm(formData);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
-  await db.testimonial.create({ data: { id: `t_${Date.now().toString(36)}`, ...parsed.data } });
+  const created = await db.testimonial.create({ data: { id: `t_${Date.now().toString(36)}`, ...parsed.data } });
+  await audit(session, { action: "review.create", entity: "review", entityId: created.id, summary: "Added a customer review" });
   revalidatePath("/admin/reviews");
   revalidatePath("/staff/reviews");
   redirect(`${basePathFor(session)}/reviews`);
@@ -34,14 +36,16 @@ export async function updateTestimonialAction(id: string, _prevState: FormState,
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
   await db.testimonial.update({ where: { id }, data: parsed.data });
+  await audit(session, { action: "review.update", entity: "review", entityId: id, summary: "Edited a customer review" });
   revalidatePath("/admin/reviews");
   revalidatePath("/staff/reviews");
   redirect(`${basePathFor(session)}/reviews`);
 }
 
 export async function deleteTestimonialAction(id: string): Promise<void> {
-  await requireStaffFeature("reviewsEdit");
+  const session = await requireStaffFeature("reviewsEdit");
   await db.testimonial.delete({ where: { id } });
+  await audit(session, { action: "review.delete", entity: "review", entityId: id, summary: "Deleted a customer review" });
   revalidatePath("/admin/reviews");
   revalidatePath("/staff/reviews");
 }

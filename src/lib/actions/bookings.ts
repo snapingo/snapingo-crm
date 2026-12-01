@@ -8,6 +8,7 @@ import { createBookingSchema, addPaymentSchema } from "@/lib/validation/booking"
 import type { SessionPayload } from "@/lib/session";
 import { withNewTripId } from "@/lib/tripIdServer";
 import { canAccessLead } from "@/lib/leads";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
@@ -113,6 +114,7 @@ export async function createBookingAction(_prevState: FormState, formData: FormD
     revalidatePath(`/staff/custom-packages/${customPackageId}`);
   }
 
+  await audit(session, { action: "booking.create", entity: "booking", entityId: booking.id, summary: `Created booking ${booking.tripId ?? booking.id}${parsed.data.leadId ? " from a lead" : ""}` });
   revalidateBookingPaths();
   redirect(`${basePathFor(session)}/bookings/${booking.id}`);
 }
@@ -130,6 +132,7 @@ export async function updateBookingAction(bookingId: string, _prevState: FormSta
   const { count } = await db.booking.updateMany({ where: { id: bookingId, deletedAt: null }, data: parsed.data });
   if (count === 0) return { error: "That booking no longer exists." };
 
+  await audit(session, { action: "booking.update", entity: "booking", entityId: bookingId, summary: "Edited the booking details" });
   revalidateBookingPaths(bookingId);
   redirect(`${basePathFor(session)}/bookings/${bookingId}`);
 }
@@ -145,6 +148,7 @@ export async function deleteBookingAction(bookingId: string): Promise<void> {
     where: { id: bookingId },
     data: { deletedAt: new Date(), deletedById: session.userId, deletedTripId: booking.tripId, tripId: null },
   });
+  await audit(session, { action: "booking.delete", entity: "booking", entityId: bookingId, summary: `Archived booking ${booking.tripId ?? bookingId}` });
   revalidateBookingPaths(bookingId);
 }
 
@@ -154,7 +158,7 @@ export async function deleteBookingAction(bookingId: string): Promise<void> {
  * meanwhile - then it returns without one (lists fall back to the booking id).
  */
 export async function restoreBookingAction(bookingId: string): Promise<void> {
-  await requireSession(["ADMIN"]);
+  const session = await requireSession(["ADMIN"]);
   const booking = await db.booking.findFirst({
     where: { id: bookingId, deletedAt: { not: null } },
     select: { deletedTripId: true },
@@ -172,6 +176,7 @@ export async function restoreBookingAction(bookingId: string): Promise<void> {
       tripId: tripIdTaken ? null : booking.deletedTripId,
     },
   });
+  await audit(session, { action: "booking.restore", entity: "booking", entityId: bookingId, summary: "Restored an archived booking" });
   revalidateBookingPaths(bookingId);
 }
 
@@ -190,6 +195,7 @@ export async function addPaymentAction(bookingId: string, formData: FormData): P
   if (!(await db.booking.findFirst({ where: { id: bookingId, deletedAt: null }, select: { id: true } }))) return;
 
   await db.payment.create({ data: { ...parsed.data, recordedById: session.userId } });
+  await audit(session, { action: "payment.add", entity: "booking", entityId: bookingId, summary: `Recorded a payment of ${parsed.data.amount} (${parsed.data.mode})` });
   revalidateBookingPaths(bookingId);
 }
 
@@ -200,22 +206,23 @@ export async function addPaymentAction(bookingId: string, formData: FormData): P
  * it asks to confirm.
  */
 export async function deletePaymentAction(paymentId: string): Promise<void> {
-  await requireStaffFeature("bookings");
+  const session = await requireStaffFeature("bookings");
 
   const payment = await db.payment.findUnique({
     where: { id: paymentId },
-    select: { bookingId: true, booking: { select: { deletedAt: true } } },
+    select: { bookingId: true, amount: true, mode: true, booking: { select: { deletedAt: true } } },
   });
   // An archived ("deleted") booking is read-only until restored.
   if (!payment || payment.booking.deletedAt) return;
 
   await db.payment.delete({ where: { id: paymentId } });
+  await audit(session, { action: "payment.delete", entity: "booking", entityId: payment.bookingId, summary: `Deleted a recorded payment of ${payment.amount} (${payment.mode})` });
   revalidateBookingPaths(payment.bookingId);
 }
 
 /** Corrects a recorded payment (amount, mode, received date, notes). */
 export async function updatePaymentAction(paymentId: string, formData: FormData): Promise<void> {
-  await requireStaffFeature("bookings");
+  const session = await requireStaffFeature("bookings");
 
   const payment = await db.payment.findUnique({
     where: { id: paymentId },
@@ -239,5 +246,6 @@ export async function updatePaymentAction(paymentId: string, formData: FormData)
     // Notes cleared in the form must clear the stored note, hence null.
     data: { amount, mode, notes: notes ?? null, ...(paidAt ? { paidAt } : {}) },
   });
+  await audit(session, { action: "payment.update", entity: "booking", entityId: payment.bookingId, summary: `Corrected a payment to ${amount} (${mode})` });
   revalidateBookingPaths(payment.bookingId);
 }

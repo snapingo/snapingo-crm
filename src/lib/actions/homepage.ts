@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
 import type { SessionPayload } from "@/lib/session";
 import { serviceCategoriesSchema, trustLogosSchema, uspsSchema } from "@/lib/validation/homepage";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
@@ -32,6 +33,7 @@ export async function saveServiceCategoriesAction(_prevState: FormState, formDat
     db.serviceCategory.createMany({ data: parsed.data.map((row, i) => ({ ...row, order: i })) }),
   ]);
 
+  await audit(session, { action: "homepage.service-categories", entity: "homepage", summary: "Edited the homepage categories" });
   revalidatePath("/admin/cms/service-categories");
   revalidatePath("/staff/cms/service-categories");
   await revalidatePublic("/");
@@ -48,6 +50,7 @@ export async function saveTrustLogosAction(_prevState: FormState, formData: Form
     db.trustLogo.createMany({ data: parsed.data.map((row, i) => ({ ...row, order: i })) }),
   ]);
 
+  await audit(session, { action: "homepage.trust-logos", entity: "homepage", summary: "Edited the trust logos" });
   revalidatePath("/admin/cms/trust-logos");
   revalidatePath("/staff/cms/trust-logos");
   await revalidatePublic("/");
@@ -64,6 +67,7 @@ export async function saveUspsAction(_prevState: FormState, formData: FormData):
     db.usp.createMany({ data: parsed.data.map((row, i) => ({ ...row, order: i })) }),
   ]);
 
+  await audit(session, { action: "homepage.usps", entity: "homepage", summary: "Edited the Why Choose Us cards" });
   revalidatePath("/admin/cms/usps");
   revalidatePath("/staff/cms/usps");
   await revalidatePublic("/");

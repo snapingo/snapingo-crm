@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
 import { applyOverride, detectMapping, FIELDS, planImport, type Field, type Problem } from "@/lib/leadImport";
 import { ImportFileError, readLeadTable } from "@/lib/leadImportFile";
+import { audit } from "@/lib/audit";
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
 
@@ -115,6 +116,7 @@ export async function importLeadsAction(formData: FormData): Promise<ImportResul
       });
     }
 
+    await audit(session, { action: "lead.import", entity: "lead", summary: `Imported ${created} lead${created === 1 ? "" : "s"} from ${file.name}${assignee ? ` and gave them to ${assignee.name}` : ""}` });
     for (const base of ["/admin", "/staff"]) {
       revalidatePath(`${base}/leads`);
       revalidatePath(base);

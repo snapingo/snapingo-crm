@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/validation/password";
 import { createSession } from "@/lib/session";
 import { sessionVersion } from "@/lib/sessionVersion";
+import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | { success: string } | undefined;
 
@@ -39,5 +40,6 @@ export async function changePasswordAction(_prevState: FormState, formData: Form
   // so changing your own password doesn't sign you out of the page you are on.
   await createSession(user.id, user.role, user.jobRole, user.isSuperAdmin, sessionVersion(passwordHash));
 
+  await audit(session, { action: "account.password_change", entity: "staff", entityId: session.userId, summary: "Changed their own password" });
   return { success: "Password updated." };
 }

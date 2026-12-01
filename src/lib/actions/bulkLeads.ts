@@ -7,6 +7,7 @@ import { UNASSIGN, parseLeadIds, planBulkAssign } from "@/lib/bulkLeads";
 import { notifyLeadAssigned } from "@/lib/notifications";
 import { sourceLabels } from "@/components/admin/leads/statusStyles";
 import type { FormState } from "@/lib/actions/admin-leads";
+import { audit } from "@/lib/audit";
 
 /**
  * Gives the ticked leads to one person, or takes them off whoever holds them.
@@ -109,6 +110,7 @@ export async function bulkAssignLeadsAction(_prev: FormState, formData: FormData
   }
   revalidatePath("/admin/activities");
 
+  await audit(session, { action: "lead.bulk_assign", entity: "lead", summary: target ? `Gave ${plan.moving.length} lead${plan.moving.length === 1 ? "" : "s"} to ${target.name}` : `Took ${plan.moving.length} lead${plan.moving.length === 1 ? "" : "s"} off whoever held them` });
   const skipped = parsed.ids.length - plan.moving.length;
   const done = target ? `${plan.moving.length} lead${plan.moving.length === 1 ? "" : "s"} assigned to ${target.name}` : `${plan.moving.length} lead${plan.moving.length === 1 ? "" : "s"} unassigned`;
   return { success: skipped > 0 ? `${done}. ${skipped} already ${target ? "there" : "unassigned"}.` : `${done}.` };

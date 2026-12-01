@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { revalidatePublic } from "@/lib/websiteRefresh";
+import { audit } from "@/lib/audit";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
@@ -151,6 +152,7 @@ export async function savePackageAction(isNew: boolean, _prevState: FormState, f
     });
   }
 
+  await audit(session, { action: "package.save", entity: "package", entityId: id, summary: `${isNew ? "Created" : "Edited"} the package ${id}` });
   revalidatePath("/admin/cms/packages");
   revalidatePath("/staff/cms/packages");
   await revalidatePublic("/packages");
@@ -159,8 +161,9 @@ export async function savePackageAction(isNew: boolean, _prevState: FormState, f
 }
 
 export async function deletePackageAction(id: string): Promise<void> {
-  await requirePackageEditor();
+  const session = await requirePackageEditor();
   await db.package.delete({ where: { id } });
+  await audit(session, { action: "package.delete", entity: "package", entityId: id, summary: `Deleted the package ${id}` });
   revalidatePath("/admin/cms/packages");
   revalidatePath("/staff/cms/packages");
   await revalidatePublic("/packages");
@@ -187,6 +190,7 @@ export async function saveDestinationAction(isNew: boolean, _prevState: FormStat
     });
   }
 
+  await audit(session, { action: "destination.save", entity: "destination", entityId: slug, summary: `${isNew ? "Created" : "Edited"} the destination ${slug}` });
   revalidatePath("/admin/cms/destinations");
   revalidatePath("/staff/cms/destinations");
   await revalidatePublic("/destinations");
@@ -195,8 +199,9 @@ export async function saveDestinationAction(isNew: boolean, _prevState: FormStat
 }
 
 export async function deleteDestinationAction(slug: string): Promise<void> {
-  await requireDestinationEditor();
+  const session = await requireDestinationEditor();
   await db.destination.delete({ where: { slug } });
+  await audit(session, { action: "destination.delete", entity: "destination", entityId: slug, summary: `Deleted the destination ${slug}` });
   revalidatePath("/admin/cms/destinations");
   revalidatePath("/staff/cms/destinations");
   await revalidatePublic("/destinations");
@@ -223,6 +228,7 @@ export async function saveServiceAction(isNew: boolean, _prevState: FormState, f
     });
   }
 
+  await audit(session, { action: "service.save", entity: "service", entityId: slug, summary: `${isNew ? "Created" : "Edited"} the service ${slug}` });
   revalidatePath("/admin/cms/services");
   revalidatePath("/staff/cms/services");
   await revalidatePublic("/services");
@@ -251,6 +257,7 @@ export async function saveBlogPostAction(isNew: boolean, _prevState: FormState, 
     });
   }
 
+  await audit(session, { action: "blog.save", entity: "blog", entityId: id, summary: `${isNew ? "Created" : "Edited"} the blog post ${id}` });
   revalidatePath("/admin/cms/blog");
   revalidatePath("/staff/cms/blog");
   await revalidatePublic("/blog");
@@ -259,8 +266,9 @@ export async function saveBlogPostAction(isNew: boolean, _prevState: FormState, 
 }
 
 export async function deleteBlogPostAction(id: string): Promise<void> {
-  await requireBlogEditor();
+  const session = await requireBlogEditor();
   await db.blogPost.delete({ where: { id } });
+  await audit(session, { action: "blog.delete", entity: "blog", entityId: id, summary: `Deleted the blog post ${id}` });
   revalidatePath("/admin/cms/blog");
   revalidatePath("/staff/cms/blog");
   await revalidatePublic("/blog");
@@ -284,6 +292,7 @@ export async function saveHotelAction(isNew: boolean, _prevState: FormState, for
     await db.hotel.update({ where: { id }, data });
   }
 
+  await audit(session, { action: "hotel.save", entity: "hotel", entityId: id, summary: `${isNew ? "Created" : "Edited"} the hotel ${id}` });
   revalidatePath("/admin/cms/hotels");
   revalidatePath("/staff/cms/hotels");
   revalidatePath("/staff/hotels");
@@ -291,8 +300,9 @@ export async function saveHotelAction(isNew: boolean, _prevState: FormState, for
 }
 
 export async function deleteHotelAction(id: string): Promise<void> {
-  await requireHotelEditor();
+  const session = await requireHotelEditor();
   await db.hotel.delete({ where: { id } });
+  await audit(session, { action: "hotel.delete", entity: "hotel", entityId: id, summary: `Deleted the hotel ${id}` });
   revalidatePath("/admin/cms/hotels");
   revalidatePath("/staff/cms/hotels");
   revalidatePath("/staff/hotels");
@@ -316,6 +326,7 @@ export async function saveFlightAction(isNew: boolean, _prevState: FormState, fo
     await db.flight.update({ where: { id }, data });
   }
 
+  await audit(session, { action: "flight.save", entity: "flight", entityId: id, summary: `${isNew ? "Created" : "Edited"} the flight ${id}` });
   revalidatePath("/admin/cms/flights");
   revalidatePath("/staff/cms/flights");
   revalidatePath("/staff/flights");
@@ -323,8 +334,9 @@ export async function saveFlightAction(isNew: boolean, _prevState: FormState, fo
 }
 
 export async function deleteFlightAction(id: string): Promise<void> {
-  await requireFlightEditor();
+  const session = await requireFlightEditor();
   await db.flight.delete({ where: { id } });
+  await audit(session, { action: "flight.delete", entity: "flight", entityId: id, summary: `Deleted the flight ${id}` });
   revalidatePath("/admin/cms/flights");
   revalidatePath("/staff/cms/flights");
   revalidatePath("/staff/flights");
@@ -335,30 +347,33 @@ export async function deleteFlightAction(id: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function addFaqItemAction(formData: FormData): Promise<void> {
-  await requireContentEditor();
+  const session = await requireContentEditor();
   const parsed = faqItemSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return;
   const count = await db.faqItem.count({ where: { categoryId: parsed.data.categoryId } });
   await db.faqItem.create({ data: { ...parsed.data, order: count } });
+  await audit(session, { action: "faq.add", entity: "faq", summary: "Added a FAQ question" });
   revalidatePath("/admin/cms/faq");
   revalidatePath("/staff/cms/faq");
   await revalidatePublic("/faq");
 }
 
 export async function deleteFaqItemAction(id: string): Promise<void> {
-  await requireContentEditor();
+  const session = await requireContentEditor();
   await db.faqItem.delete({ where: { id } });
+  await audit(session, { action: "faq.delete", entity: "faq", entityId: id, summary: "Deleted a FAQ question" });
   revalidatePath("/admin/cms/faq");
   revalidatePath("/staff/cms/faq");
   await revalidatePublic("/faq");
 }
 
 export async function addFaqCategoryAction(formData: FormData): Promise<void> {
-  await requireContentEditor();
+  const session = await requireContentEditor();
   const category = String(formData.get("category") ?? "").trim();
   if (!category) return;
   const count = await db.faqCategory.count();
   await db.faqCategory.create({ data: { category, order: count } });
+  await audit(session, { action: "faq.category", entity: "faq", summary: `Added the FAQ category ${category}` });
   revalidatePath("/admin/cms/faq");
   revalidatePath("/staff/cms/faq");
   await revalidatePublic("/faq");
