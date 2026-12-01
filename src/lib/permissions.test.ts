@@ -24,6 +24,10 @@ import {
 // customer they are already speaking to, and the Travel Executive is the role
 // that does that. Every other role starts without it, and an admin can grant
 // it on /admin/permissions.
+//
+// "teamEdit" and "workEdit" (the website's Our Team and Our Work pages) are on
+// for every role on purpose: the owner wants anyone on the team to be able to
+// add to them in free time.
 const expectedMatrix: Record<StaffJobRole, StaffFeature[]> = {
   TRAVEL_EXECUTIVE: [
     "leads",
@@ -31,8 +35,10 @@ const expectedMatrix: Record<StaffJobRole, StaffFeature[]> = {
     "bookings",
     "completeTrips",
     "customPackages",
+    "teamEdit",
+    "workEdit",
   ],
-  BDE: ["leads", "leadActivities"],
+  BDE: ["leads", "leadActivities", "teamEdit", "workEdit"],
   SOCIAL_MEDIA_EXECUTIVE: [
     "leads",
     "leadActivities",
@@ -42,6 +48,8 @@ const expectedMatrix: Record<StaffJobRole, StaffFeature[]> = {
     "destinationsEdit",
     "hotelsEdit",
     "flightsEdit",
+    "teamEdit",
+    "workEdit",
   ],
   DIGITAL_MARKETING: [
     "leads",
@@ -52,6 +60,8 @@ const expectedMatrix: Record<StaffJobRole, StaffFeature[]> = {
     "blogEdit",
     "hotelsEdit",
     "flightsEdit",
+    "teamEdit",
+    "workEdit",
   ],
 };
 
