@@ -65,6 +65,8 @@ model StaffUser {
   callLogs            CallLog[]
   attendance          Attendance[]
   auditLogs           AuditLog[]            @relation("AuditActor")
+  salaryProfile       SalaryProfile?
+  payslips            Payslip[]
   remoteRequests      RemoteSigninRequest[] @relation("RemoteRequestUser")
   remoteDecided       RemoteSigninRequest[] @relation("RemoteRequestDecider")
   leaveRequests       LeaveRequest[]        @relation("LeaveUser")
@@ -1195,4 +1197,64 @@ model WorkStory {
   updatedAt   DateTime  @updatedAt
 
   @@index([isPublished, tripDate])
+}
+
+// ---------------------------------------------------------------------------
+// Payroll. Whole rupees. A person's monthly salary is set once (and changed
+// with a "from" date); each month a run turns attendance into one payslip per
+// person. A finalized run is never recalculated.
+// ---------------------------------------------------------------------------
+
+model SalaryProfile {
+  id            String    @id @default(cuid())
+  user          StaffUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String    @unique
+  monthlySalary Int
+  // Days before this date are not counted for the person (they had not started).
+  effectiveFrom DateTime  @db.Date
+  updatedAt     DateTime  @updatedAt
+}
+
+enum PayrollStatus {
+  DRAFT
+  FINALIZED
+}
+
+model PayrollRun {
+  id          String        @id @default(cuid())
+  // "2026-12"
+  month       String        @unique
+  status      PayrollStatus @default(DRAFT)
+  createdById String?
+  createdAt   DateTime      @default(now())
+  finalizedAt DateTime?
+  payslips    Payslip[]
+}
+
+model Payslip {
+  id               String     @id @default(cuid())
+  run              PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  runId            String
+  user             StaffUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String
+  // A copy of the name, so a payslip still reads correctly after a rename.
+  personName       String
+  monthlySalary    Int
+  // Working days in the month (weekly offs and holidays left out), and how many of them the person was employed for.
+  monthWorkingDays Int
+  employedDays     Int
+  absentDays       Int
+  halfDays         Int
+  leaveDays        Float
+  // absentDays + halfDays / 2
+  unpaidDays       Float
+  deduction        Int
+  bonus            Int        @default(0)
+  otherDeduction   Int        @default(0)
+  note             String?
+  net              Int
+  createdAt        DateTime   @default(now())
+
+  @@unique([runId, userId])
+  @@index([userId])
 }

@@ -1,0 +1,58 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { approvedLeaveDays, asDate, getAttendanceSettings, holidaySet, ymd } from "@/lib/attendanceData";
+import { computePayslip, monthDays, type PayslipFigures } from "@/lib/payroll";
+import { todayIst } from "@/lib/attendanceData";
+import { workedMinutes } from "@/lib/attendanceRules";
+
+/** A valid "yyyy-mm" that is not in the future (India time). */
+export function isPayableMonth(month: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= todayIst().slice(0, 7);
+}
+
+export const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** The figures for each of these people for the month, worked out from attendance, holidays and approved leave. */
+export async function figuresFor(
+  month: string,
+  profiles: { userId: string; monthlySalary: number; effectiveFrom: Date }[],
+): Promise<Map<string, PayslipFigures>> {
+  const days = monthDays(month);
+  const from = days[0];
+  const to = days[days.length - 1];
+  const [settings, holidays, leave, records] = await Promise.all([
+    getAttendanceSettings(),
+    holidaySet(from, to),
+    approvedLeaveDays(from, to),
+    db.attendance.findMany({
+      where: { userId: { in: profiles.map((p) => p.userId) }, workDate: { gte: asDate(from), lte: asDate(to) } },
+      select: { userId: true, workDate: true, lateMinutes: true, checkInAt: true, checkOutAt: true },
+    }),
+  ]);
+  const now = new Date();
+  const byUser = new Map<string, Map<string, { lateMinutes: number; workedMinutes: number }>>();
+  for (const r of records) {
+    const m = byUser.get(r.userId) ?? new Map();
+    m.set(ymd(r.workDate), { lateMinutes: r.lateMinutes, workedMinutes: workedMinutes(r.checkInAt, r.checkOutAt, now) });
+    byUser.set(r.userId, m);
+  }
+  const out = new Map<string, PayslipFigures>();
+  for (const p of profiles) {
+    out.set(
+      p.userId,
+      computePayslip({
+        month,
+        today: todayIst(),
+        monthlySalary: p.monthlySalary,
+        effectiveFrom: ymd(p.effectiveFrom),
+        weeklyOff: settings.weeklyOffDays,
+        holidays,
+        leaveDays: leave.get(p.userId) ?? new Set(),
+        records: byUser.get(p.userId) ?? new Map(),
+        halfDayBelowHours: settings.halfDayBelowHours,
+      }),
+    );
+  }
+  return out;
+}

@@ -1,0 +1,6 @@
+import { MyPayslip } from "@/components/admin/payroll/PayslipView";
+
+export default async function AdminPayslipPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <MyPayslip id={id} backHref="/admin/payslips" />;
+}

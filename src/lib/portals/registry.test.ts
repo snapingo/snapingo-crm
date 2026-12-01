@@ -70,6 +70,7 @@ describe("Admin portal sidebar", () => {
           "Staff Accounts | /admin/team",
           "Staff Access | /admin/permissions",
           "Attendance | /admin/attendance",
+          "My Payslips | /admin/payslips",
           "Settings | /admin/settings",
         ],
       },
@@ -100,7 +101,7 @@ describe("Sales portal sidebar", () => {
     "Complete Trips | /staff/trips",
     "Customized Packages | /staff/custom-packages",
   ];
-  const settings = { items: ["Attendance | /staff/attendance", "Settings | /staff/settings"] };
+  const settings = { items: ["Attendance | /staff/attendance", "My Payslips | /staff/payslips", "Settings | /staff/settings"] };
   const dashboard = { items: ["Dashboard | /staff"] };
 
   it("shows an ADMIN visiting /staff everything, with no reference section", () => {
@@ -235,6 +236,7 @@ describe("Super Admin portal sidebar", () => {
       { items: ["Dashboard | /super-admin"] },
       { heading: "Platform", items: ["Portals & Modules | /super-admin/portals"] },
       { heading: "Reports", items: ["Reports | /super-admin/reports", "Audit Log | /super-admin/audit"] },
+      { heading: "Payroll", items: ["Payroll | /super-admin/payroll"] },
       {
         heading: "People & Access",
         items: ["Staff Accounts | /admin/team", "Staff Access | /admin/permissions"],
