@@ -33,6 +33,7 @@ export async function startBreakAction(breakTypeId: string): Promise<FormState> 
     return { error: "You are already on a break. End it first." };
   }
   await db.breakLog.create({ data: { attendanceId: day.id, breakTypeId } });
+  await db.attendance.update({ where: { id: day.id }, data: { lastSeenAt: new Date() } });
   refresh();
   return { success: `${type.name} break started.` };
 }
@@ -49,7 +50,7 @@ export async function endBreakAction(): Promise<FormState> {
   // Claim the break first: a second press (or a second tab) finds nothing to end and adds nothing.
   const claimed = await db.breakLog.updateMany({ where: { id: running.id, endedAt: null }, data: { endedAt } });
   if (claimed.count === 0) return { error: "You are not on a break." };
-  await db.attendance.update({ where: { id: day.id }, data: { breakMinutes: { increment: minutes } } });
+  await db.attendance.update({ where: { id: day.id }, data: { breakMinutes: { increment: minutes }, lastSeenAt: endedAt } });
 
   const usedToday = await db.breakLog.findMany({ where: { attendanceId: day.id, breakTypeId: running.breakTypeId, endedAt: { not: null } }, select: { startedAt: true, endedAt: true } });
   const used = usedToday.reduce((n, b) => n + minutesBetween(b.startedAt, b.endedAt!), 0);
