@@ -12,6 +12,7 @@ import {
   importHolidaysAction,
   requestLeaveAction,
   saveAssignmentSettingsAction,
+  saveLoginRuleAction,
   saveAttendanceSettingsAction,
   setOfficeLocationAction,
 } from "@/lib/actions/attendance";
@@ -125,6 +126,7 @@ export interface SettingsValues {
   officeLng: number | null;
   roundRobinEnabled: boolean;
   roundRobinSkipAbsent: boolean;
+  requireOfficeLogin: boolean;
 }
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -133,6 +135,7 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveAttendanceSettingsAction, undefined);
   const where = useRun();
   const rr = useRun();
+  const rule = useRun();
   return (
     <div className="space-y-6">
       <form action={action} className="space-y-5 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
@@ -211,6 +214,35 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
           </button>
           <Notice state={where.state} />
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
+        <h2 className="font-heading text-base font-bold text-ink-900">Sign in from the office</h2>
+        <p className="mt-1 text-sm text-ink-500">
+          When on, staff accounts must be at the office to sign in. Anyone outside gets a request sent to the Super Admins, and can sign in once one approves (valid for that day). Admins and Super Admins are not affected. Off by default, and it cannot be switched on before the office location is saved.
+        </p>
+        <p className="mt-1 text-sm text-amber-700">
+          Computers often report a vague location. If people at the office are asked for approval, raise &ldquo;Reject GPS readings vaguer than&rdquo; above or leave this off.
+        </p>
+        <form
+          className="mt-3 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            rule.run(() => saveLoginRuleAction(fd));
+          }}
+        >
+          <label className="flex items-center gap-2 text-sm text-ink-700">
+            <input type="checkbox" name="requireOfficeLogin" defaultChecked={values.requireOfficeLogin} className="h-4 w-4 rounded border-ink-300" />
+            Staff must sign in from the office
+          </label>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button type="submit" disabled={rule.pending} className={primary}>
+              {rule.pending ? "Saving..." : "Save"}
+            </button>
+            <Notice state={rule.state} />
+          </div>
+        </form>
       </section>
 
       <section className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">

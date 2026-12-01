@@ -1066,6 +1066,9 @@ model AttendanceSetting {
   roundRobinEnabled    Boolean  @default(false)
   roundRobinSkipAbsent Boolean  @default(true)
   roundRobinCursor     String?
+  // When on, STAFF accounts must sign in from the office (or have a Super Admin
+  // approve signing in from outside). Admins and Super Admins are not affected.
+  requireOfficeLogin   Boolean  @default(false)
   updatedAt            DateTime @updatedAt
 }
 

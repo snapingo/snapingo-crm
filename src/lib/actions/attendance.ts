@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession, requireSuperAdmin } from "@/lib/dal";
-import { sendEmail } from "@/lib/email";
 import { approvalRequestEmail } from "@/lib/emailTemplates";
 import { appUrl } from "@/lib/appUrl";
 import { asDate, expireStaleRemoteRequests, getAttendanceSettings, holidaySet } from "@/lib/attendanceData";
@@ -17,17 +16,16 @@ import {
   officeProblemText,
   parseHolidayGrid,
   clockMinutes,
-  distanceMeters,
 } from "@/lib/attendanceRules";
 import { readGrid, ImportFileError } from "@/lib/leadImportFile";
 import type { FormState } from "@/lib/actions/admin-leads";
 import { audit } from "@/lib/audit";
+import { askToWorkOutside, emailSuperAdmins, REMOTE_REQUEST_MINUTES } from "@/lib/remoteRequests";
 
 // Anyone signed in can mark their own attendance; deciding on requests and
 // changing the office or shift is for Super Admins only (requireSuperAdmin
 // re-reads the flag from the database every time).
 
-const REMOTE_REQUEST_MINUTES = 10;
 
 function refresh() {
   for (const base of ["/admin", "/staff", "/super-admin"]) {
@@ -135,17 +133,6 @@ export async function checkOutAction(): Promise<FormState> {
 
 // ----------------------------------------------------- work from outside
 
-async function emailSuperAdmins(build: (name: string) => { subject: string; html: string }, sentById: string) {
-  const admins = await db.staffUser.findMany({ where: { isSuperAdmin: true, isActive: true }, select: { name: true, email: true } });
-  // Email is a courtesy: the request is already waiting on the Approvals page and in the sidebar badge.
-  await Promise.allSettled(
-    admins.map((a) => {
-      const mail = build(a.name);
-      return sendEmail({ to: a.email, subject: mail.subject, html: mail.html, kind: "CUSTOM", sentById });
-    }),
-  );
-}
-
 /** Asks a Super Admin to let the person check in from outside the office today. Pressing it twice does not ask twice. */
 export async function requestRemoteSigninAction(formData: FormData): Promise<FormState> {
   const session = await requireSession(["ADMIN", "STAFF"]);
@@ -156,40 +143,9 @@ export async function requestRemoteSigninAction(formData: FormData): Promise<For
   if (!user) return { error: "Account not found." };
   if (user.isSuperAdmin) return { error: "Super Admins can check in from anywhere." };
 
-  await expireStaleRemoteRequests();
-  const today = asDate(istDate(new Date()));
-  const open = await db.remoteSigninRequest.findFirst({ where: { userId: session.userId, workDate: today, state: { in: ["PENDING", "APPROVED"] } } });
-  if (open?.state === "APPROVED") return { success: "Already approved for today. You can check in now." };
-  if (open) return { success: "Your request is already waiting for a Super Admin." };
-
-  const reading = readingFrom(formData);
-  const settings = await getAttendanceSettings();
-  const distanceM =
-    reading && settings.officeLat !== null && settings.officeLng !== null
-      ? Math.round(distanceMeters({ lat: settings.officeLat, lng: settings.officeLng }, reading))
-      : undefined;
-  await db.remoteSigninRequest.create({
-    data: {
-      userId: session.userId,
-      workDate: today,
-      reason,
-      lat: reading?.lat,
-      lng: reading?.lng,
-      distanceM,
-      expiresAt: new Date(Date.now() + REMOTE_REQUEST_MINUTES * 60_000),
-    },
-  });
-  await emailSuperAdmins(
-    (name) =>
-      approvalRequestEmail({
-        to: name,
-        person: user.name,
-        what: "Work from outside the office",
-        detail: `Reason: ${reason}${distanceM !== undefined ? ` (about ${distanceM} m from the office)` : ""}. The request waits ${REMOTE_REQUEST_MINUTES} minutes.`,
-        link: `${appUrl()}/super-admin/attendance`,
-      }),
-    session.userId,
-  );
+  const result = await askToWorkOutside({ userId: session.userId, userName: user.name, reason, reading: readingFrom(formData) });
+  if (result.state === "approved") return { success: "Already approved for today. You can check in now." };
+  if (result.state === "waiting") return { success: "Your request is already waiting for a Super Admin." };
   refresh();
   return { success: `Sent. A Super Admin has ${REMOTE_REQUEST_MINUTES} minutes to answer; this page updates when they do.` };
 }
@@ -327,6 +283,20 @@ export async function setOfficeLocationAction(formData: FormData): Promise<FormS
   await audit(session, { action: "attendance.office_location", entity: "settings", summary: "Set the office location from their current position" });
   refresh();
   return { success: `Office location saved (accurate to ${Math.round(reading.accuracy)} m).` };
+}
+
+/** Switches the "staff must sign in from the office" rule on or off. It cannot be switched on before the office position is saved. */
+export async function saveLoginRuleAction(formData: FormData): Promise<FormState> {
+  const session = await requireSuperAdmin();
+  const on = formData.get("requireOfficeLogin") === "on";
+  const settings = await getAttendanceSettings();
+  if (on && (settings.officeLat === null || settings.officeLng === null)) {
+    return { error: "Save the office location first (use the button below from inside the office). Otherwise nobody could sign in." };
+  }
+  await db.attendanceSetting.update({ where: { id: "default" }, data: { requireOfficeLogin: on } });
+  await audit(session, { action: "attendance.login_rule", entity: "settings", summary: on ? "Staff must now sign in from the office, or get a Super Admin's approval" : "Staff can sign in from anywhere again" });
+  refresh();
+  return { success: on ? "On. Staff outside the office now need approval to sign in." : "Off. Staff can sign in from anywhere." };
 }
 
 export async function saveAssignmentSettingsAction(formData: FormData): Promise<FormState> {

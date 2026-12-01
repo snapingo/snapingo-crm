@@ -6,6 +6,7 @@ import {
   dayStatus,
   distanceMeters,
   lateMinutes,
+  loginGate,
   parseHolidayDate,
   parseHolidayGrid,
 } from "./attendanceRules";
@@ -80,5 +81,24 @@ describe("holiday file", () => {
     const out = parseHolidayGrid([["Date", "Holiday"], ["26/01/2026", "Republic Day"], ["26-01-2026", "Again"], ["xx", "Bad"], ["15/08/2026", ""]]);
     expect(out.rows).toEqual([{ date: "2026-01-26", name: "Republic Day" }]);
     expect(out.problems.map((p) => p.row)).toEqual([4, 5]);
+  });
+});
+
+describe("loginGate", () => {
+  const base = { ruleOn: true, role: "STAFF" as const, atOffice: false, approvedToday: false, requestWaiting: false, officeConfigured: true };
+  it("lets everyone in while the rule is off, and never holds back admins", () => {
+    expect(loginGate({ ...base, ruleOn: false })).toBe("allow");
+    expect(loginGate({ ...base, role: "ADMIN" })).toBe("allow");
+  });
+  it("lets staff in from the office or with an approval for today", () => {
+    expect(loginGate({ ...base, atOffice: true })).toBe("allow");
+    expect(loginGate({ ...base, approvedToday: true })).toBe("allow");
+  });
+  it("makes staff outside the office ask, once", () => {
+    expect(loginGate(base)).toBe("ask");
+    expect(loginGate({ ...base, requestWaiting: true })).toBe("waiting");
+  });
+  it("does not lock everyone out when the office position is not saved", () => {
+    expect(loginGate({ ...base, officeConfigured: false })).toBe("allow");
   });
 });

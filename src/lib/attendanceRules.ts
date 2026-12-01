@@ -197,3 +197,28 @@ export function parseHolidayGrid(grid: readonly (readonly string[])[]): { rows: 
   });
   return { rows, problems };
 }
+
+// ---------------------------------------------------------------- sign-in rule
+
+export type LoginGate = "allow" | "ask" | "waiting";
+
+/**
+ * Whether a staff member may sign in right now, given the "sign in from the
+ * office" setting. Only STAFF accounts are held to it (admins and Super Admins
+ * are not). Being in the office, or having been approved for today, lets them
+ * in; otherwise they must ask, unless a request is already waiting.
+ */
+export function loginGate(input: {
+  ruleOn: boolean;
+  role: "ADMIN" | "STAFF";
+  atOffice: boolean;
+  approvedToday: boolean;
+  requestWaiting: boolean;
+  officeConfigured: boolean;
+}): LoginGate {
+  if (!input.ruleOn || input.role !== "STAFF") return "allow";
+  // With no office position saved nobody could ever pass, so the rule cannot be applied: do not lock everyone out.
+  if (!input.officeConfigured) return "allow";
+  if (input.atOffice || input.approvedToday) return "allow";
+  return input.requestWaiting ? "waiting" : "ask";
+}

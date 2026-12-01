@@ -31,6 +31,7 @@ export default async function AttendanceSettingsPage() {
             officeLng: s.officeLng,
             roundRobinEnabled: s.roundRobinEnabled,
             roundRobinSkipAbsent: s.roundRobinSkipAbsent,
+            requireOfficeLogin: s.requireOfficeLogin,
           }}
         />
       </div>

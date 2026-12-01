@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import type { StaffRole } from "@/generated/prisma/client";
 import { loginAction, type LoginState } from "@/lib/actions/auth";
+import { readPosition } from "@/components/admin/attendance/geo";
 
 // The server action only says what went wrong. This form also remembers the email
 // that was typed, because React clears the fields after every submit and having
@@ -12,7 +13,11 @@ import { loginAction, type LoginState } from "@/lib/actions/auth";
 type FormResult = (NonNullable<LoginState> & { email?: string }) | undefined;
 const initialState: FormResult = undefined;
 
-export default function LoginForm({ portal, defaultEmail = "" }: { portal: StaffRole; defaultEmail?: string }) {
+/**
+ * `needsLocation`: the office sign-in rule is on, so the device position is read when the form is
+ * submitted and sent along. The server decides what to do with it; this only fetches it.
+ */
+export default function LoginForm({ portal, defaultEmail = "", needsLocation = false }: { portal: StaffRole; defaultEmail?: string; needsLocation?: boolean }) {
   const [state, action, pending] = useActionState(
     async (prevState: FormResult, formData: FormData): Promise<FormResult> => {
       const result = await loginAction(portal, prevState, formData);
@@ -21,9 +26,46 @@ export default function LoginForm({ portal, defaultEmail = "" }: { portal: Staff
     initialState
   );
   const [showPassword, setShowPassword] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   return (
-    <form action={action} className="mt-8 space-y-5">
+    <form
+      action={action}
+      className="mt-8 space-y-5"
+      onSubmit={async (e) => {
+        if (!needsLocation) return;
+        const form = e.currentTarget;
+        if (form.dataset.located === "1") {
+          delete form.dataset.located;
+          return;
+        }
+        // Read the position first, then submit again with it attached.
+        e.preventDefault();
+        setLocationError(null);
+        setLocating(true);
+        try {
+          const pos = await readPosition();
+          for (const [name, value] of Object.entries({ lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy })) {
+            let input = form.elements.namedItem(name) as HTMLInputElement | null;
+            if (!input) {
+              input = document.createElement("input");
+              input.type = "hidden";
+              input.name = name;
+              form.appendChild(input);
+            }
+            input.value = String(value);
+          }
+        } catch (err) {
+          // Without a position the server explains what is needed; still submit so the person gets that answer.
+          setLocationError(err instanceof Error ? err.message : "Could not read your location.");
+        } finally {
+          setLocating(false);
+        }
+        form.dataset.located = "1";
+        form.requestSubmit();
+      }}
+    >
       <div>
         <label htmlFor="email" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-900">
           Email
@@ -75,16 +117,24 @@ export default function LoginForm({ portal, defaultEmail = "" }: { portal: Staff
         </Link>
       </div>
 
-      {state?.error && (
+      {state && "error" in state && (
         <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600">{state.error}</p>
+      )}
+      {state && "pending" in state && (
+        <p className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800" role="status">
+          {state.pending}
+        </p>
+      )}
+      {locationError && !(state && "pending" in state) && (
+        <p className="rounded-lg bg-ink-50 px-4 py-2.5 text-xs font-medium text-ink-600">{locationError}</p>
       )}
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || locating}
         className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-600 px-6 py-3.5 text-sm font-semibold text-white shadow-brand transition hover:-translate-y-0.5 hover:bg-brand-700 disabled:pointer-events-none disabled:opacity-60"
       >
-        {pending ? "Signing in..." : "Sign In"}
+        {locating ? "Checking your location..." : pending ? "Signing in..." : "Sign In"}
       </button>
     </form>
   );

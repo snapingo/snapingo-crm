@@ -9,6 +9,7 @@ export default function LoginScreen({
   subtitle,
   notice,
   defaultEmail,
+  needsLocation,
 }: {
   portal: "ADMIN" | "STAFF";
   title: string;
@@ -16,6 +17,8 @@ export default function LoginScreen({
   /** A short confirmation shown above the form, such as after a password reset. */
   notice?: string;
   defaultEmail?: string;
+  /** Staff sign-in only: the office sign-in rule is on, so the form reads the device location. */
+  needsLocation?: boolean;
 }) {
   return (
     <AuthCard
@@ -35,7 +38,7 @@ export default function LoginScreen({
           {notice}
         </p>
       )}
-      <LoginForm portal={portal} defaultEmail={defaultEmail} />
+      <LoginForm portal={portal} defaultEmail={defaultEmail} needsLocation={needsLocation} />
     </AuthCard>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LoginScreen from "@/components/admin/LoginScreen";
+import { getAttendanceSettings } from "@/lib/attendanceData";
 
 export const metadata: Metadata = {
   title: "Staff Portal | Snapingo",
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
 // instead of ever showing this form).
 export default async function StaffLoginPage({ searchParams }: { searchParams: Promise<{ reset?: string; email?: string }> }) {
   const { reset, email } = await searchParams;
+  // If reading this fails the form simply does not ask for a location; the server still enforces the rule.
+  const needsLocation = await getAttendanceSettings().then((s) => s.requireOfficeLogin).catch(() => false);
   return (
     <LoginScreen
       portal="STAFF"
@@ -21,6 +24,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
       subtitle="Sign in to the Snapingo staff panel."
       notice={reset === "1" ? "Password changed. Sign in with your new password." : undefined}
       defaultEmail={email && email.length <= 254 ? email : undefined}
+      needsLocation={needsLocation}
     />
   );
 }
