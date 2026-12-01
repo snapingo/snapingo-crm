@@ -124,6 +124,7 @@ export interface SettingsValues {
   maxAccuracyM: number;
   annualLeaveDays: number;
   idleTimeoutMinutes: number;
+  trackingStartsOn: string;
   officeLat: number | null;
   officeLng: number | null;
   roundRobinEnabled: boolean;
@@ -162,6 +163,11 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
           <label className="text-sm">
             <span className="font-medium text-ink-700">Sign staff out after idle (minutes, 0 = never)</span>
             <input type="number" name="idleTimeoutMinutes" min={0} max={240} defaultValue={values.idleTimeoutMinutes} className={input} />
+          </label>
+          <label className="text-sm">
+            <span className="font-medium text-ink-700">Attendance counts from (date)</span>
+            <input type="date" name="trackingStartsOn" defaultValue={values.trackingStartsOn} className={input} />
+            <span className="mt-1 block text-xs text-ink-500">Days before this are never marked absent and are paid in full. Leave empty to count every day.</span>
           </label>
           <label className="text-sm">
             <span className="font-medium text-ink-700">Half day if under (hours)</span>

@@ -9,6 +9,7 @@ export const statusLabel: Record<DayStatus, string> = {
   holiday: "Holiday",
   weekly_off: "Weekly off",
   upcoming: "Today",
+  not_tracked: "Before start",
 };
 
 export const statusStyle: Record<DayStatus, string> = {
@@ -20,6 +21,7 @@ export const statusStyle: Record<DayStatus, string> = {
   holiday: "bg-violet-50 text-violet-700",
   weekly_off: "bg-ink-50 text-ink-500",
   upcoming: "bg-ink-50 text-ink-600",
+  not_tracked: "bg-ink-50 text-ink-500",
 };
 
 export const fmtTime = (d: Date) =>

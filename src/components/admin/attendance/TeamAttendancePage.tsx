@@ -42,7 +42,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
   const unpaidIfApproved = (l: (typeof leaves)[number]) =>
     daysBeyondBalance(yearLeave.annualDays, (yearLeave.byUser.get(l.userId)?.used ?? 0) + (pendingByUser.get(l.userId) ?? 0) - l.days, l.days);
 
-  const common = { today, weeklyOff: settings.weeklyOffDays, holidays, halfDayBelowHours: settings.halfDayBelowHours };
+  const common = { today, weeklyOff: settings.weeklyOffDays, holidays, halfDayBelowHours: settings.halfDayBelowHours, trackingFrom: settings.trackingStartsOn };
   const dayByUser = new Map(dayRecords.map((r) => [r.userId, r]));
   const breaksByUser = new Map<string, typeof dayBreaks>();
   for (const b of dayBreaks) breaksByUser.set(b.attendance.userId, [...(breaksByUser.get(b.attendance.userId) ?? []), b]);

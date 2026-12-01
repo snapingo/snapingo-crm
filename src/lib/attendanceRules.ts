@@ -123,12 +123,13 @@ export function countLeaveDays(input: { from: string; to: string; weeklyOff: rea
   return { ok: true, days: input.halfDay ? days * 0.5 : days };
 }
 
-export type DayStatus = "present" | "late" | "half_day" | "absent" | "leave" | "holiday" | "weekly_off" | "upcoming";
+export type DayStatus = "present" | "late" | "half_day" | "absent" | "leave" | "holiday" | "weekly_off" | "upcoming" | "not_tracked";
 
 /**
  * What a day was for a person. A working day with no record and no approved
  * leave is absent, but only once the day is over: today is "upcoming" until
- * they check in, so nobody shows as absent at 9 am.
+ * they check in, so nobody shows as absent at 9 am. Days before `trackingFrom`
+ * (the day attendance went live) are "not_tracked": never absent.
  */
 export function dayStatus(input: {
   date: string;
@@ -138,6 +139,7 @@ export function dayStatus(input: {
   onLeave: boolean;
   record?: { lateMinutes: number; workedMinutes: number } | null;
   halfDayBelowHours: number;
+  trackingFrom?: string | null;
 }): DayStatus {
   const { date, today, record } = input;
   if (record) {
@@ -147,6 +149,7 @@ export function dayStatus(input: {
   if (input.onLeave) return "leave";
   if (input.holidays.has(date)) return "holiday";
   if (input.weeklyOff.includes(weekdayOf(date))) return "weekly_off";
+  if (input.trackingFrom && date < input.trackingFrom) return "not_tracked";
   return date < today ? "absent" : "upcoming";
 }
 

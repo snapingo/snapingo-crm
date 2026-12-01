@@ -69,6 +69,20 @@ describe("dayStatus", () => {
     expect(dayStatus({ ...common, date: "2026-11-30", onLeave: false, record: { lateMinutes: 0, workedMinutes: 120 } })).toBe("half_day");
     expect(dayStatus({ ...common, date: "2026-12-01", onLeave: false, record: { lateMinutes: 0, workedMinutes: 30 } })).toBe("present");
   });
+
+  it("never marks a day before attendance went live as absent", () => {
+    const live = { ...common, today: "2026-12-04", trackingFrom: "2026-12-02" };
+    expect(dayStatus({ ...live, date: "2026-12-01", onLeave: false })).toBe("not_tracked");
+    expect(dayStatus({ ...live, date: "2026-12-02", onLeave: false })).toBe("absent");
+    // a record, leave, a holiday or a weekly off still show as what they are
+    expect(dayStatus({ ...live, date: "2026-12-01", onLeave: false, record: { lateMinutes: 0, workedMinutes: 480 } })).toBe("present");
+    expect(dayStatus({ ...live, date: "2026-12-01", onLeave: true })).toBe("leave");
+    expect(dayStatus({ ...live, date: "2026-11-29", onLeave: false })).toBe("weekly_off");
+  });
+
+  it("counts every day when no start date is set", () => {
+    expect(dayStatus({ ...common, date: "2026-11-30", onLeave: false, trackingFrom: null })).toBe("absent");
+  });
 });
 
 describe("holiday file", () => {

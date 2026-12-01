@@ -77,6 +77,7 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
       onLeave: myLeave.has(date),
       record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
       halfDayBelowHours: settings.halfDayBelowHours,
+      trackingFrom: settings.trackingStartsOn,
     });
     return { date, rec, status };
   });

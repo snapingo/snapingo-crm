@@ -264,6 +264,7 @@ const settingsSchema = z.object({
   maxAccuracyM: z.coerce.number().int().min(20).max(500),
   annualLeaveDays: z.coerce.number().int().min(0).max(60),
   idleTimeoutMinutes: z.coerce.number().int().min(0).max(240),
+  trackingStartsOn: z.string().trim().refine((v) => v === "" || isRealDate(v), "Start date must be a real date"),
 });
 
 export async function saveAttendanceSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -275,7 +276,7 @@ export async function saveAttendanceSettingsAction(_prev: FormState, formData: F
   await getAttendanceSettings();
   await db.attendanceSetting.update({
     where: { id: "default" },
-    data: { ...parsed.data, weeklyOffDays: [...new Set(weeklyOffDays)] },
+    data: { ...parsed.data, trackingStartsOn: parsed.data.trackingStartsOn || null, weeklyOffDays: [...new Set(weeklyOffDays)] },
   });
   await audit(session, { action: "attendance.settings", entity: "settings", summary: `Changed the shift to ${parsed.data.shiftStart}-${parsed.data.shiftEnd}, grace ${parsed.data.graceMinutes} min, office radius ${parsed.data.officeRadiusM} m, idle sign-out ${parsed.data.idleTimeoutMinutes === 0 ? "off" : `${parsed.data.idleTimeoutMinutes} min`}` });
   refresh();

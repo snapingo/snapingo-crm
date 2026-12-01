@@ -20,6 +20,8 @@ export interface PayslipInput {
   monthlySalary: number;
   /** yyyy-mm-dd: days before this are not payable. */
   effectiveFrom: string;
+  /** Attendance went live on this day (yyyy-mm-dd). Earlier days are paid in full, never counted absent. */
+  trackingFrom?: string | null;
   weeklyOff: readonly number[];
   holidays: ReadonlySet<string>;
   /** Days of approved leave. */
@@ -63,6 +65,7 @@ export function computePayslip(input: PayslipInput): PayslipFigures {
   for (const date of working) {
     if (date < input.effectiveFrom) continue;
     employed++;
+    if (input.trackingFrom && date < input.trackingFrom) continue;
     const status = dayStatus({
       date,
       today: input.today,

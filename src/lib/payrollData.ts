@@ -47,6 +47,7 @@ export async function figuresFor(
         today: todayIst(),
         monthlySalary: p.monthlySalary,
         effectiveFrom: ymd(p.effectiveFrom),
+        trackingFrom: settings.trackingStartsOn,
         weeklyOff: settings.weeklyOffDays,
         holidays,
         leaveDays: leave.get(p.userId) ?? new Set(),

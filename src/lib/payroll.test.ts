@@ -121,6 +121,29 @@ describe("computePayslip", () => {
   });
 });
 
+describe("computePayslip before attendance went live", () => {
+  it("pays the days before the start date in full instead of counting them absent", () => {
+    // attendance starts on Wed 2 Dec; the person attended every working day from then on
+    const { working } = everyDay();
+    const records = present(working.filter((d) => d >= "2026-12-02"));
+    const r = computePayslip({ ...base, records, trackingFrom: "2026-12-02" });
+    expect(r).toMatchObject({ absentDays: 0, unpaidDays: 0, gross: 26000, deduction: 0 });
+  });
+
+  it("still takes absences from the start date onward", () => {
+    const { working } = everyDay();
+    const records = present(working.filter((d) => d >= "2026-12-02" && d !== "2026-12-10"));
+    const r = computePayslip({ ...base, records, trackingFrom: "2026-12-02" });
+    expect(r).toMatchObject({ absentDays: 1, gross: 25000, deduction: 1000 });
+  });
+
+  it("counts every day when there is no start date", () => {
+    const { working } = everyDay();
+    const records = present(working.filter((d) => d >= "2026-12-02"));
+    expect(computePayslip({ ...base, records }).absentDays).toBe(1);
+  });
+});
+
 describe("netPay and rupees", () => {
   it("adds the bonus, takes the other deduction, never goes below zero", () => {
     expect(netPay(24000, 1000, 500)).toBe(24500);

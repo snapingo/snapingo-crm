@@ -215,6 +215,7 @@ async function Team({ staff, rangeLeads, delayOf, calls, from, to, today, now }:
                 onLeave: leave.get(p.id)?.has(today) ?? false,
                 record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
                 halfDayBelowHours: settings.halfDayBelowHours,
+                trackingFrom: settings.trackingStartsOn,
               });
               const mine = rangeLeads.filter((l) => l.assignedToId === p.id);
               const c = summarizeCalls(calls.filter((x) => x.userId === p.id));

@@ -1075,6 +1075,8 @@ model AttendanceSetting {
   annualLeaveDays      Int      @default(12)
   // Staff are signed out and checked out after this many minutes without activity. 0 = never.
   idleTimeoutMinutes   Int      @default(30)
+  // First day (YYYY-MM-DD) that counts. Earlier days are never marked absent and are paid in full. Null = every day counts.
+  trackingStartsOn     String?
   updatedAt            DateTime @updatedAt
 }
 
