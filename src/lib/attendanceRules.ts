@@ -125,11 +125,6 @@ export function countLeaveDays(input: { from: string; to: string; weeklyOff: rea
 
 export type DayStatus = "present" | "late" | "half_day" | "absent" | "leave" | "holiday" | "weekly_off" | "upcoming";
 
-/** Worked minutes between check-in and check-out (or `now` while still in). */
-export function workedMinutes(checkIn: Date, checkOut: Date | null, now: Date): number {
-  return Math.max(0, Math.floor(((checkOut ?? now).getTime() - checkIn.getTime()) / 60_000));
-}
-
 /**
  * What a day was for a person. A working day with no record and no approved
  * leave is absent, but only once the day is over: today is "upcoming" until
