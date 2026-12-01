@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { FormState } from "@/lib/actions/reviews";
+import ImageUrlField from "@/components/admin/cms/ImageUrlField";
 
 const inputClass =
   "w-full rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
@@ -31,10 +32,7 @@ export default function TestimonialForm({
         </div>
       </div>
 
-      <div>
-        <label className={labelClass} htmlFor="avatar">Customer Photo URL</label>
-        <input id="avatar" name="avatar" required defaultValue={defaults?.avatar} className={inputClass} />
-      </div>
+      <ImageUrlField name="avatar" label="Customer photo" defaultValue={defaults?.avatar} required />
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
