@@ -5,6 +5,8 @@ import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSett
 import { dayStatus, eachDay, workedMinutes } from "@/lib/attendanceRules";
 import MyDayCard, { type MyDay } from "./MyDayCard";
 import { LeaveForm, WithdrawLeave } from "./Forms";
+import { leaveForYear, pendingLeaveDays } from "@/lib/leaveData";
+import { formatDays, leftThisYear } from "@/lib/leaveBalance";
 import { fmtDay, fmtTime, monthRange, monthTitle, shiftMonth, statusLabel, statusStyle } from "./status";
 
 const leaveStateStyle = {
@@ -23,7 +25,7 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
   const { from, to } = monthRange(month);
   await expireStaleRemoteRequests();
 
-  const [user, settings, records, holidays, leaveDays, leaves, request] = await Promise.all([
+  const [user, settings, records, holidays, leaveDays, leaves, request, yearLeave, pendingDays] = await Promise.all([
     db.staffUser.findUnique({ where: { id: session.userId }, select: { isSuperAdmin: true } }),
     getAttendanceSettings(),
     db.attendance.findMany({ where: { userId: session.userId, workDate: { gte: asDate(from), lte: asDate(to) } } }),
@@ -31,7 +33,10 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
     approvedLeaveDays(from, to, session.userId),
     db.leaveRequest.findMany({ where: { userId: session.userId }, orderBy: { createdAt: "desc" }, take: 8 }),
     db.remoteSigninRequest.findFirst({ where: { userId: session.userId, workDate: asDate(today) }, orderBy: { createdAt: "desc" } }),
+    leaveForYear(today.slice(0, 4), [session.userId]),
+    pendingLeaveDays(session.userId, today.slice(0, 4)),
   ]);
+  const used = yearLeave.byUser.get(session.userId)?.used ?? 0;
 
   const now = new Date();
   const byDate = new Map(records.map((r) => [ymd(r.workDate), r]));
@@ -127,7 +132,11 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
           <h2 className="font-heading text-base font-bold text-ink-900">Ask for leave</h2>
-          <p className="mb-3 mt-1 text-sm text-ink-500">Weekly offs and holidays are not counted. A Super Admin answers it.</p>
+          <p className="mt-1 text-sm font-semibold text-ink-900">
+            {formatDays(leftThisYear(yearLeave.annualDays, used))} paid leave left this year
+            <span className="font-normal text-ink-500"> (of {yearLeave.annualDays}; {formatDays(used)} taken{pendingDays > 0 ? `, ${formatDays(pendingDays)} waiting` : ""})</span>
+          </p>
+          <p className="mb-3 mt-1 text-sm text-ink-500">Weekly offs and holidays are not counted. Leave beyond your paid days can still be asked for, but it is unpaid. A Super Admin answers it.</p>
           <LeaveForm today={today} />
         </section>
         <section className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">

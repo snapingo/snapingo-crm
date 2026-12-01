@@ -122,6 +122,7 @@ export interface SettingsValues {
   officeAddress: string;
   officeRadiusM: number;
   maxAccuracyM: number;
+  annualLeaveDays: number;
   officeLat: number | null;
   officeLng: number | null;
   roundRobinEnabled: boolean;
@@ -152,6 +153,10 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
           <label className="text-sm">
             <span className="font-medium text-ink-700">Grace (minutes)</span>
             <input type="number" name="graceMinutes" min={0} max={120} defaultValue={values.graceMinutes} className={input} />
+          </label>
+          <label className="text-sm">
+            <span className="font-medium text-ink-700">Paid leave per year (days)</span>
+            <input type="number" name="annualLeaveDays" min={0} max={60} defaultValue={values.annualLeaveDays} className={input} />
           </label>
           <label className="text-sm">
             <span className="font-medium text-ink-700">Half day if under (hours)</span>

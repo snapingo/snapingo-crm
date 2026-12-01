@@ -1,9 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { approvedLeaveDays, asDate, getAttendanceSettings, holidaySet, ymd } from "@/lib/attendanceData";
+import { approvedLeaveDays, asDate, getAttendanceSettings, holidaySet, todayIst, ymd } from "@/lib/attendanceData";
 import { computePayslip, monthDays, type PayslipFigures } from "@/lib/payroll";
-import { todayIst } from "@/lib/attendanceData";
 import { workedMinutes } from "@/lib/attendanceRules";
+import { leaveForYear } from "@/lib/leaveData";
 
 /** A valid "yyyy-mm" that is not in the future (India time). */
 export function isPayableMonth(month: string): boolean {
@@ -21,10 +21,11 @@ export async function figuresFor(
   const days = monthDays(month);
   const from = days[0];
   const to = days[days.length - 1];
-  const [settings, holidays, leave, records] = await Promise.all([
+  const [settings, holidays, leave, yearLeave, records] = await Promise.all([
     getAttendanceSettings(),
     holidaySet(from, to),
     approvedLeaveDays(from, to),
+    leaveForYear(month.slice(0, 4), profiles.map((p) => p.userId)),
     db.attendance.findMany({
       where: { userId: { in: profiles.map((p) => p.userId) }, workDate: { gte: asDate(from), lte: asDate(to) } },
       select: { userId: true, workDate: true, lateMinutes: true, checkInAt: true, checkOutAt: true },
@@ -49,6 +50,7 @@ export async function figuresFor(
         weeklyOff: settings.weeklyOffDays,
         holidays,
         leaveDays: leave.get(p.userId) ?? new Set(),
+        unpaidLeaveByDate: yearLeave.byUser.get(p.userId)?.unpaidByDate ?? new Map(),
         records: byUser.get(p.userId) ?? new Map(),
         halfDayBelowHours: settings.halfDayBelowHours,
       }),

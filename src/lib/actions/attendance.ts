@@ -22,6 +22,8 @@ import type { FormState } from "@/lib/actions/admin-leads";
 import { audit } from "@/lib/audit";
 import { askToWorkOutside, emailSuperAdmins, REMOTE_REQUEST_MINUTES } from "@/lib/remoteRequests";
 import { reportError } from "@/lib/logger";
+import { leaveForYear, pendingLeaveDays } from "@/lib/leaveData";
+import { daysBeyondBalance, formatDays } from "@/lib/leaveBalance";
 
 // Anyone signed in can mark their own attendance; deciding on requests and
 // changing the office or shift is for Super Admins only (requireSuperAdmin
@@ -195,6 +197,11 @@ export async function requestLeaveAction(formData: FormData): Promise<FormState>
   const counted = countLeaveDays({ from: fromDate, to: toDate, weeklyOff: settings.weeklyOffDays, holidays: await holidaySet(fromDate, toDate), halfDay });
   if (!counted.ok) return { error: counted.error };
 
+  // Leave beyond the yearly paid balance is allowed but unpaid; say so up front.
+  const year = fromDate.slice(0, 4);
+  const [{ byUser, annualDays }, pendingDays] = await Promise.all([leaveForYear(year, [session.userId]), pendingLeaveDays(session.userId, year)]);
+  const beyond = daysBeyondBalance(annualDays, (byUser.get(session.userId)?.used ?? 0) + pendingDays, counted.days);
+
   const overlap = await db.leaveRequest.findFirst({
     where: { userId: session.userId, state: { in: ["PENDING", "APPROVED"] }, fromDate: { lte: asDate(toDate) }, toDate: { gte: asDate(fromDate) } },
     select: { id: true },
@@ -217,7 +224,8 @@ export async function requestLeaveAction(formData: FormData): Promise<FormState>
     session.userId,
   );
   refresh();
-  return { success: `Leave requested for ${counted.days} working day${counted.days === 1 ? "" : "s"}.` };
+  const asked = `Leave requested for ${formatDays(counted.days)}.`;
+  return { success: beyond > 0 ? `${asked} ${formatDays(beyond)} of it is beyond your ${annualDays} paid days this year, so it would be unpaid.` : asked };
 }
 
 export async function cancelLeaveAction(id: string): Promise<FormState> {
@@ -255,6 +263,7 @@ const settingsSchema = z.object({
   officeAddress: z.string().trim().min(5).max(200),
   officeRadiusM: z.coerce.number().int().min(30).max(2000),
   maxAccuracyM: z.coerce.number().int().min(20).max(500),
+  annualLeaveDays: z.coerce.number().int().min(0).max(60),
 });
 
 export async function saveAttendanceSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {

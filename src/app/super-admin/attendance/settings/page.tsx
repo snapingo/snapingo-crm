@@ -27,6 +27,7 @@ export default async function AttendanceSettingsPage() {
             officeAddress: s.officeAddress,
             officeRadiusM: s.officeRadiusM,
             maxAccuracyM: s.maxAccuracyM,
+            annualLeaveDays: s.annualLeaveDays,
             officeLat: s.officeLat,
             officeLng: s.officeLng,
             roundRobinEnabled: s.roundRobinEnabled,

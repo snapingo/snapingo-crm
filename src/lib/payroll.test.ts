@@ -11,6 +11,7 @@ const base: PayslipInput = {
   weeklyOff: [0],
   holidays: new Set(["2026-12-25"]),
   leaveDays: new Set(),
+  unpaidLeaveByDate: new Map(),
   records: new Map(),
   halfDayBelowHours: 4,
 };
@@ -67,6 +68,27 @@ describe("computePayslip", () => {
     expect(r.absentDays).toBe(0);
     expect(r.leaveDays).toBe(1);
     expect(r.gross).toBe(26000);
+  });
+
+  it("deducts leave that went beyond the yearly paid balance", () => {
+    const { working, records } = everyDay();
+    records.delete(working[5]);
+    records.delete(working[6]);
+    const r = computePayslip({
+      ...base,
+      records,
+      leaveDays: new Set([working[5], working[6]]),
+      unpaidLeaveByDate: new Map([[working[6], 1]]),
+    });
+    expect(r).toMatchObject({ leaveDays: 2, unpaidLeaveDays: 1, unpaidDays: 1, gross: 25000, deduction: 1000 });
+  });
+
+  it("deducts only the unpaid part of a half-day leave", () => {
+    const { working, records } = everyDay();
+    records.delete(working[5]);
+    const r = computePayslip({ ...base, records, leaveDays: new Set([working[5]]), unpaidLeaveByDate: new Map([[working[5], 0.5]]) });
+    expect(r.unpaidLeaveDays).toBe(0.5);
+    expect(r.gross).toBe(25500);
   });
 
   it("does not count weekly offs or holidays as absences", () => {

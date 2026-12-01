@@ -5,6 +5,8 @@ import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSett
 import { dayStatus, eachDay, isRealDate, workedMinutes, type DayStatus } from "@/lib/attendanceRules";
 import { jobRoleLabels } from "@/lib/permissions";
 import { DecisionButtons } from "./Forms";
+import { leaveForYear } from "@/lib/leaveData";
+import { daysBeyondBalance, formatDays, leftThisYear } from "@/lib/leaveBalance";
 import { fmtDay, fmtTime, monthRange, monthTitle, shiftMonth, statusLabel, statusStyle } from "./status";
 
 const methodText = { OFFICE_CHECK: "Office", REMOTE_APPROVED: "Approved outside", SELF_CHECK_IN: "Button" } as const;
@@ -19,7 +21,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
   await expireStaleRemoteRequests();
 
   const now = new Date();
-  const [settings, people, remote, leaves, dayRecords, monthRecords, holidays, leaveDays] = await Promise.all([
+  const [settings, people, remote, leaves, dayRecords, monthRecords, holidays, leaveDays, yearLeave] = await Promise.all([
     getAttendanceSettings(),
     trackedUsers(),
     db.remoteSigninRequest.findMany({ where: { state: "PENDING" }, include: { user: { select: { name: true } } }, orderBy: { createdAt: "asc" } }),
@@ -28,7 +30,14 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
     db.attendance.findMany({ where: { workDate: { gte: asDate(from), lte: asDate(to < today ? to : today) } } }),
     holidaySet(from < date ? from : date, to > date ? to : date),
     approvedLeaveDays(from < date ? from : date, to > date ? to : date),
+    leaveForYear(today.slice(0, 4)),
   ]);
+
+  // What each waiting leave would cost against the person's paid balance (their other waiting requests count too).
+  const pendingByUser = new Map<string, number>();
+  for (const l of leaves) pendingByUser.set(l.userId, (pendingByUser.get(l.userId) ?? 0) + l.days);
+  const unpaidIfApproved = (l: (typeof leaves)[number]) =>
+    daysBeyondBalance(yearLeave.annualDays, (yearLeave.byUser.get(l.userId)?.used ?? 0) + (pendingByUser.get(l.userId) ?? 0) - l.days, l.days);
 
   const common = { today, weeklyOff: settings.weeklyOffDays, holidays, halfDayBelowHours: settings.halfDayBelowHours };
   const dayByUser = new Map(dayRecords.map((r) => [r.userId, r]));
@@ -132,6 +141,11 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                     {ymd(l.fromDate) === ymd(l.toDate) ? fmtDay(ymd(l.fromDate)) : `${fmtDay(ymd(l.fromDate))} to ${fmtDay(ymd(l.toDate))}`} · {l.days} day{l.days === 1 ? "" : "s"}
                     {l.halfDay ? " (half)" : ""} · {l.reason}
                   </p>
+                  <p className={`text-xs ${unpaidIfApproved(l) > 0 ? "font-semibold text-red-600" : "text-ink-500"}`}>
+                    {unpaidIfApproved(l) > 0
+                      ? `${formatDays(unpaidIfApproved(l))} of this is beyond their ${yearLeave.annualDays} paid days, so it would be unpaid`
+                      : `${formatDays(leftThisYear(yearLeave.annualDays, yearLeave.byUser.get(l.userId)?.used ?? 0))} of paid leave left this year`}
+                  </p>
                 </div>
                 <DecisionButtons kind="leave" id={l.id} />
               </li>
@@ -210,6 +224,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                 <th className="px-3 py-2">Absent</th>
                 <th className="px-3 py-2">Leave</th>
                 <th className="px-3 py-2">Minutes late</th>
+                <th className="px-3 py-2">Paid leave left</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
@@ -222,6 +237,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                   <td className={`px-3 py-2 ${(counts.absent ?? 0) > 0 ? "font-semibold text-red-600" : "text-ink-600"}`}>{counts.absent ?? 0}</td>
                   <td className="px-3 py-2 text-ink-600">{counts.leave ?? 0}</td>
                   <td className="px-3 py-2 text-ink-600">{late}</td>
+                  <td className="px-3 py-2 text-ink-600">{leftThisYear(yearLeave.annualDays, yearLeave.byUser.get(person.id)?.used ?? 0)}</td>
                 </tr>
               ))}
             </tbody>

@@ -32,7 +32,7 @@ export async function PayrollHome() {
       <div>
         <h1 className="font-heading text-2xl font-bold text-ink-900">Payroll</h1>
         <p className="mt-1 text-sm text-ink-500">
-          One day&apos;s pay is the monthly salary divided by that month&apos;s working days (Sundays and holidays left out). A day with no attendance and no approved leave costs a full day, a half day costs half, and approved leave is paid. Whole rupees.
+          One day&apos;s pay is the monthly salary divided by that month&apos;s working days (Sundays and holidays left out). A day with no attendance and no approved leave costs a full day, a half day costs half, and approved leave is paid up to each person&apos;s yearly paid leave, and unpaid beyond it. Whole rupees.
         </p>
       </div>
 
@@ -143,7 +143,10 @@ export async function PayrollRunPage({ month }: { month: string }) {
                 </td>
                 <td className={`${td} ${s.absentDays > 0 ? "font-semibold text-red-600" : ""}`}>{s.absentDays}</td>
                 <td className={td}>{s.halfDays}</td>
-                <td className={td}>{s.leaveDays}</td>
+                <td className={td}>
+                  {s.leaveDays}
+                  {s.unpaidLeaveDays > 0 && <span className="text-xs text-red-600"> ({s.unpaidLeaveDays} unpaid)</span>}
+                </td>
                 <td className={td}>{s.deduction > 0 ? `-${rupees(s.deduction)}` : "-"}</td>
                 <td className={td}>
                   {draft ? (

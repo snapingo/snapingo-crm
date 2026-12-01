@@ -35,7 +35,8 @@ export function PayslipCard({ slip }: { slip: Slip }) {
         {slip.employedDays !== slip.monthWorkingDays && <Row label="Days you were employed" value={String(slip.employedDays)} />}
         <Row label="Days absent (no leave taken)" value={String(slip.absentDays)} />
         <Row label="Half days" value={String(slip.halfDays)} />
-        <Row label="Days on approved leave (paid)" value={String(slip.leaveDays)} />
+        <Row label="Days on approved leave" value={String(slip.leaveDays)} />
+        {slip.unpaidLeaveDays > 0 && <Row label="Of which beyond your yearly paid leave (unpaid)" value={String(slip.unpaidLeaveDays)} tone="font-medium text-red-600" />}
         <Row label="Deduction for unpaid days" value={slip.deduction > 0 ? `-${rupees(slip.deduction)}` : rupees(0)} tone={slip.deduction > 0 ? "font-medium text-red-600" : undefined} />
         <Row label="Earned salary" value={rupees(gross)} />
         {slip.bonus > 0 && <Row label="Bonus" value={`+${rupees(slip.bonus)}`} tone="font-medium text-emerald-700" />}

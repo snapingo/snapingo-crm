@@ -1071,6 +1071,8 @@ model AttendanceSetting {
   // When on, STAFF accounts must sign in from the office (or have a Super Admin
   // approve signing in from outside). Admins and Super Admins are not affected.
   requireOfficeLogin   Boolean  @default(false)
+  // Paid leave days each person gets per calendar year. Approved leave beyond this is unpaid in payroll.
+  annualLeaveDays      Int      @default(12)
   updatedAt            DateTime @updatedAt
 }
 
@@ -1246,6 +1248,8 @@ model Payslip {
   absentDays       Int
   halfDays         Int
   leaveDays        Float
+  // Of the leave days, how many went beyond the person's yearly paid balance (so are unpaid).
+  unpaidLeaveDays  Float      @default(0)
   // absentDays + halfDays / 2
   unpaidDays       Float
   deduction        Int
