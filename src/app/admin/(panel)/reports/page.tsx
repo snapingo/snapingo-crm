@@ -19,6 +19,9 @@ const SOURCE_COLORS: Record<string, string> = {
   PACKAGE_INTEREST: "#059669",
   HOTEL_BOOKING: "#8b5cf6",
   FLIGHT_BOOKING: "#14b8a6",
+  BUS_BOOKING: "#dc2626",
+  TRAIN_BOOKING: "#0891b2",
+  BIKE_RENTAL: "#65a30d",
   TRAVEL_GUIDE: "#f97316",
   GENERAL_ENQUIRY: "#c9b0c1",
 };
