@@ -1073,24 +1073,31 @@ model AttendanceSetting {
   requireOfficeLogin   Boolean  @default(false)
   // Paid leave days each person gets per calendar year. Approved leave beyond this is unpaid in payroll.
   annualLeaveDays      Int      @default(12)
+  // Staff are signed out and checked out after this many minutes without activity. 0 = never.
+  idleTimeoutMinutes   Int      @default(30)
   updatedAt            DateTime @updatedAt
 }
 
 model Attendance {
-  id          String           @id @default(cuid())
-  user        StaffUser        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId      String
-  workDate    DateTime         @db.Date
-  checkInAt   DateTime
-  checkOutAt  DateTime?
-  lateMinutes Int              @default(0)
-  method      AttendanceMethod
-  lat         Float?
-  lng         Float?
-  accuracyM   Int?
-  distanceM   Int?
-  ip          String?
-  createdAt   DateTime         @default(now())
+  id           String           @id @default(cuid())
+  user         StaffUser        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  workDate     DateTime         @db.Date
+  checkInAt    DateTime
+  checkOutAt   DateTime?
+  lateMinutes  Int              @default(0)
+  method       AttendanceMethod
+  lat          Float?
+  lng          Float?
+  accuracyM    Int?
+  distanceM    Int?
+  ip           String?
+  // Closed break time today, taken off the worked hours.
+  breakMinutes Int              @default(0)
+  // The last time the person's browser reported activity (used to check out people who closed the tab).
+  lastSeenAt   DateTime?
+  breaks       BreakLog[]
+  createdAt    DateTime         @default(now())
 
   @@unique([userId, workDate])
   @@index([workDate])
@@ -1261,4 +1268,32 @@ model Payslip {
 
   @@unique([runId, userId])
   @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Breaks. A person on a break is not working; the time is taken off the day's
+// worked hours. Going over a break's allowance is shown to the Super Admin, not blocked.
+// ---------------------------------------------------------------------------
+
+model BreakType {
+  id             String     @id @default(cuid())
+  name           String
+  allowedMinutes Int
+  order          Int        @default(0)
+  isActive       Boolean    @default(true)
+  logs           BreakLog[]
+}
+
+model BreakLog {
+  id           String     @id @default(cuid())
+  attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  attendanceId String
+  breakType    BreakType  @relation(fields: [breakTypeId], references: [id])
+  breakTypeId  String
+  startedAt    DateTime   @default(now())
+  // Empty while the break is running.
+  endedAt      DateTime?
+
+  @@index([attendanceId])
+  @@index([endedAt])
 }

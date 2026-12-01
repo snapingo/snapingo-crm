@@ -2,12 +2,13 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/dal";
 import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSettings, holidaySet, todayIst, trackedUsers, ymd } from "@/lib/attendanceData";
-import { dayStatus, eachDay, isRealDate, workedMinutes, type DayStatus } from "@/lib/attendanceRules";
+import { dayStatus, eachDay, isRealDate, type DayStatus } from "@/lib/attendanceRules";
 import { jobRoleLabels } from "@/lib/permissions";
 import { DecisionButtons } from "./Forms";
 import { leaveForYear } from "@/lib/leaveData";
 import { daysBeyondBalance, formatDays, leftThisYear } from "@/lib/leaveBalance";
 import { fmtDay, fmtTime, monthRange, monthTitle, shiftMonth, statusLabel, statusStyle } from "./status";
+import { netWorkedMinutes, overAllowance, usedByType } from "@/lib/breaks";
 
 const methodText = { OFFICE_CHECK: "Office", REMOTE_APPROVED: "Approved outside", SELF_CHECK_IN: "Button" } as const;
 
@@ -21,7 +22,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
   await expireStaleRemoteRequests();
 
   const now = new Date();
-  const [settings, people, remote, leaves, dayRecords, monthRecords, holidays, leaveDays, yearLeave] = await Promise.all([
+  const [settings, people, remote, leaves, dayRecords, monthRecords, holidays, leaveDays, yearLeave, breakTypes, dayBreaks] = await Promise.all([
     getAttendanceSettings(),
     trackedUsers(),
     db.remoteSigninRequest.findMany({ where: { state: "PENDING" }, include: { user: { select: { name: true } } }, orderBy: { createdAt: "asc" } }),
@@ -31,6 +32,8 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
     holidaySet(from < date ? from : date, to > date ? to : date),
     approvedLeaveDays(from < date ? from : date, to > date ? to : date),
     leaveForYear(today.slice(0, 4)),
+    db.breakType.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
+    db.breakLog.findMany({ where: { attendance: { workDate: asDate(date) } }, select: { breakTypeId: true, startedAt: true, endedAt: true, attendance: { select: { userId: true } } } }),
   ]);
 
   // What each waiting leave would cost against the person's paid balance (their other waiting requests count too).
@@ -41,15 +44,18 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
 
   const common = { today, weeklyOff: settings.weeklyOffDays, holidays, halfDayBelowHours: settings.halfDayBelowHours };
   const dayByUser = new Map(dayRecords.map((r) => [r.userId, r]));
+  const breaksByUser = new Map<string, typeof dayBreaks>();
+  for (const b of dayBreaks) breaksByUser.set(b.attendance.userId, [...(breaksByUser.get(b.attendance.userId) ?? []), b]);
   const board = people.map((p) => {
     const rec = dayByUser.get(p.id);
     const status: DayStatus = dayStatus({
       ...common,
       date,
       onLeave: leaveDays.get(p.id)?.has(date) ?? false,
-      record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: workedMinutes(rec.checkInAt, rec.checkOutAt, now) } : null,
+      record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
     });
-    return { person: p, rec, status };
+    const used = usedByType(breaksByUser.get(p.id) ?? [], now);
+    return { person: p, rec, status, breakTotal: [...used.values()].reduce((n, m) => n + m, 0), overBreaks: overAllowance(breakTypes, used) };
   });
   const tally = (s: DayStatus) => board.filter((b) => b.status === s).length;
   const here = board.filter((b) => b.rec).length;
@@ -71,7 +77,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
         ...common,
         date: d,
         onLeave: leaveDays.get(p.id)?.has(d) ?? false,
-        record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: workedMinutes(rec.checkInAt, rec.checkOutAt, now) } : null,
+        record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
       });
       counts[s] = (counts[s] ?? 0) + 1;
       if (rec) late += rec.lateMinutes;
@@ -175,11 +181,12 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                 <th className="px-3 py-2">In</th>
                 <th className="px-3 py-2">Out</th>
                 <th className="px-3 py-2">Late</th>
+                <th className="px-3 py-2">Breaks</th>
                 <th className="px-3 py-2">How</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
-              {board.map(({ person, rec, status }) => (
+              {board.map(({ person, rec, status, breakTotal, overBreaks }) => (
                 <tr key={person.id}>
                   <td className="px-5 py-2">
                     <p className="font-medium text-ink-900">{person.name}</p>
@@ -191,6 +198,14 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                   <td className="px-3 py-2 text-ink-600">{rec ? fmtTime(rec.checkInAt) : "-"}</td>
                   <td className="px-3 py-2 text-ink-600">{rec?.checkOutAt ? fmtTime(rec.checkOutAt) : "-"}</td>
                   <td className="px-3 py-2 text-ink-600">{rec && rec.lateMinutes > 0 ? `${rec.lateMinutes} min` : "-"}</td>
+                  <td className={`px-3 py-2 ${overBreaks.length > 0 ? "font-semibold text-red-600" : "text-ink-600"}`}>
+                    {breakTotal > 0 ? `${breakTotal} min` : "-"}
+                    {overBreaks.map((o) => (
+                      <span key={o.name} className="block text-xs font-normal">
+                        {o.name} {o.over} min over
+                      </span>
+                    ))}
+                  </td>
                   <td className="px-3 py-2 text-ink-600">{rec ? methodText[rec.method] : "-"}</td>
                 </tr>
               ))}

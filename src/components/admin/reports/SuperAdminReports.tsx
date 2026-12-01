@@ -6,9 +6,10 @@ import { istDateInput, istEndOfToday, istStartOfDay } from "@/lib/followUps";
 import { jobRoleLabels } from "@/lib/permissions";
 import { sourceLabels, statusLabels } from "@/components/admin/leads/statusStyles";
 import { approvedLeaveDays, asDate, getAttendanceSettings, holidaySet, todayIst, ymd } from "@/lib/attendanceData";
-import { dayStatus, eachDay, workedMinutes } from "@/lib/attendanceRules";
+import { dayStatus, eachDay } from "@/lib/attendanceRules";
 import { statusLabel as dayLabel, statusStyle as dayStyle } from "@/components/admin/attendance/status";
 import { average, firstCallDelayMs, formatDelay, median, parseReportRange, percent, reportRanges, summarizeDelays } from "@/lib/reportStats";
+import { netWorkedMinutes } from "@/lib/breaks";
 
 export type ReportsSearchParams = { tab?: string; range?: string };
 
@@ -212,7 +213,7 @@ async function Team({ staff, rangeLeads, delayOf, calls, from, to, today, now }:
                 weeklyOff: settings.weeklyOffDays,
                 holidays,
                 onLeave: leave.get(p.id)?.has(today) ?? false,
-                record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: workedMinutes(rec.checkInAt, rec.checkOutAt, now) } : null,
+                record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
                 halfDayBelowHours: settings.halfDayBelowHours,
               });
               const mine = rangeLeads.filter((l) => l.assignedToId === p.id);

@@ -2,12 +2,13 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
 import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSettings, holidaySet, todayIst, ymd } from "@/lib/attendanceData";
-import { dayStatus, eachDay, workedMinutes } from "@/lib/attendanceRules";
+import { dayStatus, eachDay } from "@/lib/attendanceRules";
 import MyDayCard, { type MyDay } from "./MyDayCard";
 import { LeaveForm, WithdrawLeave } from "./Forms";
 import { leaveForYear, pendingLeaveDays } from "@/lib/leaveData";
 import { formatDays, leftThisYear } from "@/lib/leaveBalance";
 import { fmtDay, fmtTime, monthRange, monthTitle, shiftMonth, statusLabel, statusStyle } from "./status";
+import { netWorkedMinutes, usedByType } from "@/lib/breaks";
 
 const leaveStateStyle = {
   PENDING: "bg-amber-50 text-amber-700",
@@ -25,7 +26,7 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
   const { from, to } = monthRange(month);
   await expireStaleRemoteRequests();
 
-  const [user, settings, records, holidays, leaveDays, leaves, request, yearLeave, pendingDays] = await Promise.all([
+  const [user, settings, records, holidays, leaveDays, leaves, request, yearLeave, pendingDays, breakTypes] = await Promise.all([
     db.staffUser.findUnique({ where: { id: session.userId }, select: { isSuperAdmin: true } }),
     getAttendanceSettings(),
     db.attendance.findMany({ where: { userId: session.userId, workDate: { gte: asDate(from), lte: asDate(to) } } }),
@@ -35,6 +36,7 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
     db.remoteSigninRequest.findFirst({ where: { userId: session.userId, workDate: asDate(today) }, orderBy: { createdAt: "desc" } }),
     leaveForYear(today.slice(0, 4), [session.userId]),
     pendingLeaveDays(session.userId, today.slice(0, 4)),
+    db.breakType.findMany({ where: { isActive: true }, orderBy: { order: "asc" } }),
   ]);
   const used = yearLeave.byUser.get(session.userId)?.used ?? 0;
 
@@ -42,6 +44,11 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
   const byDate = new Map(records.map((r) => [ymd(r.workDate), r]));
   const todayRecord = byDate.get(today) ?? (await db.attendance.findUnique({ where: { userId_workDate: { userId: session.userId, workDate: asDate(today) } } }));
   const myLeave = leaveDays.get(session.userId) ?? new Set<string>();
+
+  const todaysBreaks = todayRecord ? await db.breakLog.findMany({ where: { attendanceId: todayRecord.id }, select: { breakTypeId: true, startedAt: true, endedAt: true } }) : [];
+  const usedToday = usedByType(todaysBreaks, now);
+  const running = todaysBreaks.find((b) => b.endedAt === null);
+  const runningType = running ? breakTypes.find((t) => t.id === running.breakTypeId) : undefined;
 
   const day: MyDay = {
     checkInAt: todayRecord?.checkInAt.toISOString() ?? null,
@@ -52,6 +59,10 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
     remote: !request ? "none" : request.state === "PENDING" ? "pending" : request.state === "APPROVED" ? "approved" : request.state === "REJECTED" ? "rejected" : "none",
     shift: settings.shiftStart && settings.shiftEnd ? `${settings.shiftStart} to ${settings.shiftEnd}` : null,
     officeSet: settings.officeLat !== null && settings.officeLng !== null,
+    breaks: {
+      types: breakTypes.map((t) => ({ id: t.id, name: t.name, allowed: t.allowedMinutes, used: usedToday.get(t.id) ?? 0 })),
+      running: running && runningType ? { typeName: runningType.name, startedAtIso: running.startedAt.toISOString(), allowed: runningType.allowedMinutes, used: usedToday.get(runningType.id) ?? 0 } : null,
+    },
   };
 
   const lastDay = to < today ? to : today;
@@ -64,7 +75,7 @@ export default async function MyAttendancePage({ basePath, searchParams }: { bas
       weeklyOff: settings.weeklyOffDays,
       holidays,
       onLeave: myLeave.has(date),
-      record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: workedMinutes(rec.checkInAt, rec.checkOutAt, now) } : null,
+      record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
       halfDayBelowHours: settings.halfDayBelowHours,
     });
     return { date, rec, status };

@@ -24,6 +24,7 @@ import { askToWorkOutside, emailSuperAdmins, REMOTE_REQUEST_MINUTES } from "@/li
 import { reportError } from "@/lib/logger";
 import { leaveForYear, pendingLeaveDays } from "@/lib/leaveData";
 import { daysBeyondBalance, formatDays } from "@/lib/leaveBalance";
+import { closeAttendance } from "@/lib/attendanceClose";
 
 // Anyone signed in can mark their own attendance; deciding on requests and
 // changing the office or shift is for Super Admins only (requireSuperAdmin
@@ -71,7 +72,7 @@ export async function checkInAction(formData: FormData): Promise<FormState> {
   const existing = await db.attendance.findUnique({ where: { userId_workDate: { userId: session.userId, workDate: asDate(today) } } });
   if (existing && !existing.checkOutAt) return { error: "You are already checked in today." };
   if (existing) {
-    await db.attendance.update({ where: { id: existing.id }, data: { checkOutAt: null } });
+    await db.attendance.update({ where: { id: existing.id }, data: { checkOutAt: null, lastSeenAt: now } });
     refresh();
     return { success: "Welcome back. Your day is open again." };
   }
@@ -112,6 +113,7 @@ export async function checkInAction(formData: FormData): Promise<FormState> {
         lng: reading?.lng,
         accuracyM: reading ? Math.round(reading.accuracy) : undefined,
         distanceM,
+        lastSeenAt: now,
       },
     });
   } catch {
@@ -125,11 +127,8 @@ export async function checkInAction(formData: FormData): Promise<FormState> {
 export async function checkOutAction(): Promise<FormState> {
   const session = await requireSession(["ADMIN", "STAFF"]);
   const today = istDate(new Date());
-  const result = await db.attendance.updateMany({
-    where: { userId: session.userId, workDate: asDate(today), checkOutAt: null },
-    data: { checkOutAt: new Date() },
-  });
-  if (result.count === 0) return { error: "You are not checked in." };
+  const day = await db.attendance.findFirst({ where: { userId: session.userId, workDate: asDate(today), checkOutAt: null }, select: { id: true } });
+  if (!day || !(await closeAttendance(day.id, new Date()))) return { error: "You are not checked in." };
   refresh();
   return { success: "Checked out. See you tomorrow." };
 }
@@ -264,6 +263,7 @@ const settingsSchema = z.object({
   officeRadiusM: z.coerce.number().int().min(30).max(2000),
   maxAccuracyM: z.coerce.number().int().min(20).max(500),
   annualLeaveDays: z.coerce.number().int().min(0).max(60),
+  idleTimeoutMinutes: z.coerce.number().int().min(0).max(240),
 });
 
 export async function saveAttendanceSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -277,7 +277,31 @@ export async function saveAttendanceSettingsAction(_prev: FormState, formData: F
     where: { id: "default" },
     data: { ...parsed.data, weeklyOffDays: [...new Set(weeklyOffDays)] },
   });
-  await audit(session, { action: "attendance.settings", entity: "settings", summary: `Changed the shift to ${parsed.data.shiftStart}-${parsed.data.shiftEnd}, grace ${parsed.data.graceMinutes} min, office radius ${parsed.data.officeRadiusM} m` });
+  await audit(session, { action: "attendance.settings", entity: "settings", summary: `Changed the shift to ${parsed.data.shiftStart}-${parsed.data.shiftEnd}, grace ${parsed.data.graceMinutes} min, office radius ${parsed.data.officeRadiusM} m, idle sign-out ${parsed.data.idleTimeoutMinutes === 0 ? "off" : `${parsed.data.idleTimeoutMinutes} min`}` });
+  refresh();
+  return { success: "Saved." };
+}
+
+const breakTypeSchema = z.object({
+  name: z.string().trim().min(2, "Give the break a name.").max(40, "Keep the name under 40 characters."),
+  allowedMinutes: z.coerce.number().int("Enter whole minutes.").min(1, "Allow at least 1 minute.").max(480, "That is more than a working day."),
+  isActive: z.boolean(),
+});
+
+/** Adds a kind of break (id empty) or changes one. A kind that has been used is switched off rather than deleted, so history stays. */
+export async function saveBreakTypeAction(id: string | null, formData: FormData): Promise<FormState> {
+  const session = await requireSuperAdmin();
+  const parsed = breakTypeSchema.safeParse({ name: formData.get("name"), allowedMinutes: formData.get("allowedMinutes"), isActive: formData.get("isActive") === "on" });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the values." };
+
+  if (id) {
+    const result = await db.breakType.updateMany({ where: { id }, data: parsed.data });
+    if (result.count === 0) return { error: "That break no longer exists." };
+  } else {
+    const last = await db.breakType.aggregate({ _max: { order: true } });
+    await db.breakType.create({ data: { ...parsed.data, order: (last._max.order ?? -1) + 1 } });
+  }
+  await audit(session, { action: "attendance.break_type", entity: "settings", entityId: id ?? undefined, summary: `${id ? "Changed" : "Added"} the ${parsed.data.name} break (${parsed.data.allowedMinutes} minutes a day${parsed.data.isActive ? "" : ", switched off"})` });
   refresh();
   return { success: "Saved." };
 }

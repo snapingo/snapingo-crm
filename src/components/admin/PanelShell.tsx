@@ -11,6 +11,7 @@ import PanelBackButton from "@/components/admin/PanelBackButton";
 import NotificationBell from "@/components/admin/NotificationBell";
 import { NotificationProvider } from "@/components/admin/NotificationCenter";
 import { UploadsProvider } from "@/components/admin/UploadsProvider";
+import IdleGuard from "@/components/admin/attendance/IdleGuard";
 
 export type PanelNavItem = {
   href: string;
@@ -34,6 +35,7 @@ export default function PanelShell({
   uploadsEnabled = false,
   switcher = [],
   leadsBasePath: leadsBasePathOverride,
+  idle,
 }: {
   title: string;
   rootHref: string;
@@ -49,6 +51,8 @@ export default function PanelShell({
   // panel's own /leads; a portal with no leads pages of its own (Super
   // Admin) points it at another portal's.
   leadsBasePath?: string;
+  /** Sign the person out after this many idle minutes (omit for no idle sign-out). */
+  idle?: { timeoutMinutes: number; breakExcusedUntilMs: number | null };
 }) {
   const leadsBasePath = leadsBasePathOverride ?? `${rootHref}/leads`;
 
@@ -150,6 +154,7 @@ export default function PanelShell({
             <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:h-auto print:overflow-visible">
               <PanelBackButton />
               {children}
+              {idle && idle.timeoutMinutes > 0 && <IdleGuard timeoutMinutes={idle.timeoutMinutes} breakExcusedUntilMs={idle.breakExcusedUntilMs} />}
             </main>
           </div>
         </div>

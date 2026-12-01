@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LogIn, LogOut, MapPin } from "lucide-react";
 import { checkInAction, checkOutAction, requestRemoteSigninAction } from "@/lib/actions/attendance";
+import { endBreakAction, startBreakAction } from "@/lib/actions/breaks";
 import type { FormState } from "@/lib/actions/admin-leads";
 import { positionForm, readPosition } from "./geo";
 
@@ -17,6 +18,12 @@ export interface MyDay {
   remote: "none" | "pending" | "approved" | "rejected";
   shift: string | null;
   officeSet: boolean;
+  breaks: {
+    /** Each kind of break with the minutes of it used today. */
+    types: { id: string; name: string; allowed: number; used: number }[];
+    /** The break running now, if any. */
+    running: { typeName: string; startedAtIso: string; allowed: number; used: number } | null;
+  };
 }
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -37,6 +44,7 @@ export default function MyDayCard({ day }: { day: MyDay }) {
   }, [day.remote, router]);
 
   const checkedIn = !!day.checkInAt && !day.checkOutAt;
+  const onBreak = day.breaks.running;
   const done = !!day.checkOutAt;
 
   const run = (job: () => Promise<FormState>) =>
@@ -109,6 +117,40 @@ export default function MyDayCard({ day }: { day: MyDay }) {
           )}
         </div>
       </div>
+
+      {checkedIn && day.breaks.types.length > 0 && (
+        <div className="mt-4 rounded-xl bg-ink-50/70 p-4">
+          {onBreak ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-ink-900">
+                <span className="font-semibold">On a {onBreak.typeName.toLowerCase()} break</span> since {time(onBreak.startedAtIso)}
+                <span className="text-ink-500"> ({onBreak.used} of {onBreak.allowed} minutes used)</span>
+              </p>
+              <button type="button" onClick={() => run(() => endBreakAction())} disabled={pending} className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50">
+                End break
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-ink-900">Take a break</span>
+              {day.breaks.types.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => run(() => startBreakAction(t.id))}
+                  disabled={pending}
+                  className="rounded-full border border-ink-200 bg-white px-4 py-1.5 text-sm font-semibold text-ink-700 transition hover:border-brand-400 disabled:opacity-50"
+                >
+                  {t.name}
+                  <span className={`ml-1.5 text-xs font-normal ${t.used > t.allowed ? "text-red-600" : "text-ink-500"}`}>
+                    {t.used > t.allowed ? `${t.used - t.allowed} over` : `${t.allowed - t.used} left`}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {!day.anywhere && !checkedIn && (
         <div className="mt-4 rounded-xl bg-ink-50/70 p-4">

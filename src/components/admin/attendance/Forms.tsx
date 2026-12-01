@@ -123,6 +123,7 @@ export interface SettingsValues {
   officeRadiusM: number;
   maxAccuracyM: number;
   annualLeaveDays: number;
+  idleTimeoutMinutes: number;
   officeLat: number | null;
   officeLng: number | null;
   roundRobinEnabled: boolean;
@@ -157,6 +158,10 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
           <label className="text-sm">
             <span className="font-medium text-ink-700">Paid leave per year (days)</span>
             <input type="number" name="annualLeaveDays" min={0} max={60} defaultValue={values.annualLeaveDays} className={input} />
+          </label>
+          <label className="text-sm">
+            <span className="font-medium text-ink-700">Sign staff out after idle (minutes, 0 = never)</span>
+            <input type="number" name="idleTimeoutMinutes" min={0} max={240} defaultValue={values.idleTimeoutMinutes} className={input} />
           </label>
           <label className="text-sm">
             <span className="font-medium text-ink-700">Half day if under (hours)</span>

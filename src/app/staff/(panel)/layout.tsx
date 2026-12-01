@@ -10,6 +10,8 @@ import PanelShell from "@/components/admin/PanelShell";
 import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
 import { getPortal, switcherLinks } from "@/lib/portals/registry";
+import { getAttendanceSettings } from "@/lib/attendanceData";
+import { breakExcusedUntil } from "@/lib/breaks";
 
 export const metadata: Metadata = {
   title: "Staff | Snapingo",
@@ -41,6 +43,17 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   const followUpsDue = can("leads") ? await countFollowUpsDue(session).catch(() => 0) : 0;
   const portal = getPortal("sales");
 
+  // Idle sign-out applies to staff accounts only. If the settings cannot be read the page still opens, without it.
+  const idle = isAdmin
+    ? undefined
+    : await (async () => {
+        const [settings, running] = await Promise.all([
+          getAttendanceSettings(),
+          db.breakLog.findFirst({ where: { endedAt: null, attendance: { userId: user.id, checkOutAt: null } }, select: { startedAt: true, breakType: { select: { allowedMinutes: true } } } }),
+        ]);
+        return { timeoutMinutes: settings.idleTimeoutMinutes, breakExcusedUntilMs: running ? breakExcusedUntil(running.startedAt, running.breakType.allowedMinutes) : null };
+      })().catch(() => undefined);
+
   return (
     <PanelShell
       uploadsEnabled={isBlobConfigured()}
@@ -48,6 +61,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       rootHref={portal.basePath}
       sections={buildNav(portal, { can, badges: { newLeads: newLeadCount, followUpsDue } })}
       switcher={switcherLinks("sales", { role: session.role as "ADMIN" | "STAFF", superAdmin: session.superAdmin })}
+      idle={idle}
     >
       {children}
     </PanelShell>

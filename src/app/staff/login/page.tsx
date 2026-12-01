@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 // fired for ANY session regardless of role, so visiting this page while
 // signed in as admin silently dropped the visitor into the admin panel
 // instead of ever showing this form).
-export default async function StaffLoginPage({ searchParams }: { searchParams: Promise<{ reset?: string; email?: string }> }) {
-  const { reset, email } = await searchParams;
+export default async function StaffLoginPage({ searchParams }: { searchParams: Promise<{ reset?: string; email?: string; idle?: string }> }) {
+  const { reset, email, idle } = await searchParams;
   // If reading this fails the form simply does not ask for a location; the server still enforces the rule.
   const needsLocation = await getAttendanceSettings().then((s) => s.requireOfficeLogin).catch(() => false);
   return (
@@ -22,7 +22,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
       portal="STAFF"
       title="Staff Portal"
       subtitle="Sign in to the Snapingo staff panel."
-      notice={reset === "1" ? "Password changed. Sign in with your new password." : undefined}
+      notice={reset === "1" ? "Password changed. Sign in with your new password." : idle === "1" ? "You were signed out because there was no activity for a while, and your day was checked out. Sign in and check in again to continue." : undefined}
       defaultEmail={email && email.length <= 254 ? email : undefined}
       needsLocation={needsLocation}
     />

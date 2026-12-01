@@ -4,6 +4,7 @@ import { approvedLeaveDays, asDate, getAttendanceSettings, holidaySet, todayIst,
 import { computePayslip, monthDays, type PayslipFigures } from "@/lib/payroll";
 import { workedMinutes } from "@/lib/attendanceRules";
 import { leaveForYear } from "@/lib/leaveData";
+import { netWorkedMinutes } from "@/lib/breaks";
 
 /** A valid "yyyy-mm" that is not in the future (India time). */
 export function isPayableMonth(month: string): boolean {
@@ -28,14 +29,14 @@ export async function figuresFor(
     leaveForYear(month.slice(0, 4), profiles.map((p) => p.userId)),
     db.attendance.findMany({
       where: { userId: { in: profiles.map((p) => p.userId) }, workDate: { gte: asDate(from), lte: asDate(to) } },
-      select: { userId: true, workDate: true, lateMinutes: true, checkInAt: true, checkOutAt: true },
+      select: { userId: true, workDate: true, lateMinutes: true, checkInAt: true, checkOutAt: true, breakMinutes: true },
     }),
   ]);
   const now = new Date();
   const byUser = new Map<string, Map<string, { lateMinutes: number; workedMinutes: number }>>();
   for (const r of records) {
     const m = byUser.get(r.userId) ?? new Map();
-    m.set(ymd(r.workDate), { lateMinutes: r.lateMinutes, workedMinutes: workedMinutes(r.checkInAt, r.checkOutAt, now) });
+    m.set(ymd(r.workDate), { lateMinutes: r.lateMinutes, workedMinutes: netWorkedMinutes(r, now) });
     byUser.set(r.userId, m);
   }
   const out = new Map<string, PayslipFigures>();
