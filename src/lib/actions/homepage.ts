@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublic } from "@/lib/websiteRefresh";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
@@ -33,7 +34,7 @@ export async function saveServiceCategoriesAction(_prevState: FormState, formDat
 
   revalidatePath("/admin/cms/service-categories");
   revalidatePath("/staff/cms/service-categories");
-  revalidatePath("/");
+  revalidatePublic("/");
   redirect(`${basePathFor(session)}/cms/service-categories`);
 }
 
@@ -49,7 +50,7 @@ export async function saveTrustLogosAction(_prevState: FormState, formData: Form
 
   revalidatePath("/admin/cms/trust-logos");
   revalidatePath("/staff/cms/trust-logos");
-  revalidatePath("/");
+  revalidatePublic("/");
   redirect(`${basePathFor(session)}/cms/trust-logos`);
 }
 
@@ -65,6 +66,6 @@ export async function saveUspsAction(_prevState: FormState, formData: FormData):
 
   revalidatePath("/admin/cms/usps");
   revalidatePath("/staff/cms/usps");
-  revalidatePath("/");
+  revalidatePublic("/");
   redirect(`${basePathFor(session)}/cms/usps`);
 }

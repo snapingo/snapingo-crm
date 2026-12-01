@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublic } from "@/lib/websiteRefresh";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
@@ -59,7 +60,7 @@ export async function savePdfContentAction(
 
   revalidatePath("/admin/settings");
   // The operation-head contact prints on every package's PDF.
-  revalidatePath("/packages", "layout");
+  revalidatePublic("/packages", "layout");
 
   return { success: "Settings saved." };
 }

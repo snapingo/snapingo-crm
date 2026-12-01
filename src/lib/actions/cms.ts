@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublic } from "@/lib/websiteRefresh";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
@@ -152,8 +153,8 @@ export async function savePackageAction(isNew: boolean, _prevState: FormState, f
 
   revalidatePath("/admin/cms/packages");
   revalidatePath("/staff/cms/packages");
-  revalidatePath("/packages");
-  revalidatePath(`/packages/${id}`);
+  revalidatePublic("/packages");
+  revalidatePublic(`/packages/${id}`);
   redirect(`${basePathFor(session)}/cms/packages`);
 }
 
@@ -162,7 +163,7 @@ export async function deletePackageAction(id: string): Promise<void> {
   await db.package.delete({ where: { id } });
   revalidatePath("/admin/cms/packages");
   revalidatePath("/staff/cms/packages");
-  revalidatePath("/packages");
+  revalidatePublic("/packages");
 }
 
 // ---------------------------------------------------------------------------
@@ -188,8 +189,8 @@ export async function saveDestinationAction(isNew: boolean, _prevState: FormStat
 
   revalidatePath("/admin/cms/destinations");
   revalidatePath("/staff/cms/destinations");
-  revalidatePath("/destinations");
-  revalidatePath(`/destinations/${slug}`);
+  revalidatePublic("/destinations");
+  revalidatePublic(`/destinations/${slug}`);
   redirect(`${basePathFor(session)}/cms/destinations`);
 }
 
@@ -198,7 +199,7 @@ export async function deleteDestinationAction(slug: string): Promise<void> {
   await db.destination.delete({ where: { slug } });
   revalidatePath("/admin/cms/destinations");
   revalidatePath("/staff/cms/destinations");
-  revalidatePath("/destinations");
+  revalidatePublic("/destinations");
 }
 
 // ---------------------------------------------------------------------------
@@ -224,8 +225,8 @@ export async function saveServiceAction(isNew: boolean, _prevState: FormState, f
 
   revalidatePath("/admin/cms/services");
   revalidatePath("/staff/cms/services");
-  revalidatePath("/services");
-  revalidatePath(`/services/${slug}`);
+  revalidatePublic("/services");
+  revalidatePublic(`/services/${slug}`);
   redirect(`${basePathFor(session)}/cms/services`);
 }
 
@@ -252,8 +253,8 @@ export async function saveBlogPostAction(isNew: boolean, _prevState: FormState, 
 
   revalidatePath("/admin/cms/blog");
   revalidatePath("/staff/cms/blog");
-  revalidatePath("/blog");
-  revalidatePath(`/blog/${id}`);
+  revalidatePublic("/blog");
+  revalidatePublic(`/blog/${id}`);
   redirect(`${basePathFor(session)}/cms/blog`);
 }
 
@@ -262,7 +263,7 @@ export async function deleteBlogPostAction(id: string): Promise<void> {
   await db.blogPost.delete({ where: { id } });
   revalidatePath("/admin/cms/blog");
   revalidatePath("/staff/cms/blog");
-  revalidatePath("/blog");
+  revalidatePublic("/blog");
 }
 
 // ---------------------------------------------------------------------------
@@ -341,7 +342,7 @@ export async function addFaqItemAction(formData: FormData): Promise<void> {
   await db.faqItem.create({ data: { ...parsed.data, order: count } });
   revalidatePath("/admin/cms/faq");
   revalidatePath("/staff/cms/faq");
-  revalidatePath("/faq");
+  revalidatePublic("/faq");
 }
 
 export async function deleteFaqItemAction(id: string): Promise<void> {
@@ -349,7 +350,7 @@ export async function deleteFaqItemAction(id: string): Promise<void> {
   await db.faqItem.delete({ where: { id } });
   revalidatePath("/admin/cms/faq");
   revalidatePath("/staff/cms/faq");
-  revalidatePath("/faq");
+  revalidatePublic("/faq");
 }
 
 export async function addFaqCategoryAction(formData: FormData): Promise<void> {
@@ -360,5 +361,5 @@ export async function addFaqCategoryAction(formData: FormData): Promise<void> {
   await db.faqCategory.create({ data: { category, order: count } });
   revalidatePath("/admin/cms/faq");
   revalidatePath("/staff/cms/faq");
-  revalidatePath("/faq");
+  revalidatePublic("/faq");
 }
