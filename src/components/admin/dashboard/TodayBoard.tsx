@@ -8,6 +8,7 @@ import { portals } from "@/lib/portals/registry";
 
 const clock = (at: Date) => at.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 const longDate = (now: Date) => now.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const dayText = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 const shortDay = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "short" });
 
 function Attention({ href, count, label, hint }: { href: string; count: number; label: string; hint: string }) {
@@ -85,7 +86,7 @@ export default function TodayBoard({ board }: { board: Board }) {
             </Link>
           </div>
           {attendance.notStarted ? (
-            <p className="mt-3 rounded-xl bg-ink-50/70 p-4 text-sm text-ink-600">Attendance starts on {attendance.startsOn}. Nobody is marked absent before that.</p>
+            <p className="mt-3 rounded-xl bg-ink-50/70 p-4 text-sm text-ink-600">Attendance starts on {dayText(attendance.startsOn!)}. Nobody is marked absent before that.</p>
           ) : attendance.nonWorking ? (
             <p className="mt-3 rounded-xl bg-ink-50/70 p-4 text-sm text-ink-600">Today is a day off.</p>
           ) : (
