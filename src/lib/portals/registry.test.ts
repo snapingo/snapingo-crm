@@ -255,6 +255,18 @@ describe("Super Admin portal sidebar", () => {
         ],
       },
       {
+        heading: "Bookings & Trips",
+        items: [
+          "Booking Management | /super-admin/bookings",
+          "Invoices | /super-admin/invoices",
+          "Payments | /super-admin/payments",
+          "Ongoing Trips | /super-admin/trips-ongoing",
+          "Upcoming Trips | /super-admin/trips-upcoming",
+          "Complete Trips | /super-admin/trips",
+          "Customized Packages | /super-admin/custom-packages",
+        ],
+      },
+      {
         heading: "Team",
         items: [
           "Team Attendance | /super-admin/attendance",

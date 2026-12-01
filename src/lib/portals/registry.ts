@@ -197,6 +197,11 @@ export const portals: Portal[] = [
         moduleIds: ["leads", "follow-ups", "calls", "lead-activities", "leads-converted", "leads-cancelled"],
       },
       {
+        id: "bookings",
+        heading: "Bookings & Trips",
+        moduleIds: ["bookings", "invoices", "payments", "trips-ongoing", "trips-upcoming", "trips", "custom-packages"],
+      },
+      {
         id: "team",
         heading: "Team",
         moduleIds: ["sa-attendance", "sa-holidays", "performance", "sa-staff", "sa-access"],

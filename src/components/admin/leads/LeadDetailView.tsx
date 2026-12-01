@@ -99,9 +99,7 @@ export default async function LeadDetailView({ basePath, leadId }: { basePath: s
   // basePath is the leads list ("/admin/leads"); quotations live beside it at
   // the panel root ("/admin/custom-packages"), not under it - linking them off
   // basePath produced /admin/leads/custom-packages/..., a 404.
-  // The Super Admin portal has no quotation/booking pages of its own: those
-  // open in the Admin portal.
-  const panelPath = basePath.startsWith("/super-admin") ? "/admin" : basePath.replace(/\/leads$/, "");
+  const panelPath = basePath.replace(/\/leads$/, "");
 
   const duplicates = lead.phone
     ? await db.lead.findMany({
