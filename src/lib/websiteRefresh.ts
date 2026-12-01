@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { reportError } from "@/lib/logger";
 
 // The public website (snapingo.com) is a separate deployment that caches its
 // pages (the homepage and blog are prerendered). Revalidating here only
@@ -25,8 +26,8 @@ export async function revalidatePublic(path: string, type?: "page" | "layout"): 
       body: JSON.stringify({ paths: [{ path, type }] }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) console.error("Website refresh was refused", path, res.status);
+    if (!res.ok) reportError("Website refresh was refused", undefined, { path, status: res.status });
   } catch (error) {
-    console.error("Website refresh failed", path, error);
+    reportError("Website refresh failed", error, { path });
   }
 }

@@ -21,6 +21,7 @@ import { readGrid, ImportFileError } from "@/lib/leadImportFile";
 import type { FormState } from "@/lib/actions/admin-leads";
 import { audit } from "@/lib/audit";
 import { askToWorkOutside, emailSuperAdmins, REMOTE_REQUEST_MINUTES } from "@/lib/remoteRequests";
+import { reportError } from "@/lib/logger";
 
 // Anyone signed in can mark their own attendance; deciding on requests and
 // changing the office or shift is for Super Admins only (requireSuperAdmin
@@ -352,7 +353,7 @@ export async function importHolidaysAction(formData: FormData): Promise<FormStat
     return { success: `${rows.length} holiday${rows.length === 1 ? "" : "s"} saved.${skipped}` };
   } catch (err) {
     if (err instanceof ImportFileError) return { error: err.message };
-    console.error("importHolidaysAction failed", err);
+    reportError("importHolidaysAction failed", err);
     return { error: "The file could not be read." };
   }
 }

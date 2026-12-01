@@ -26,6 +26,7 @@
     "@sparticuz/chromium": "^133.0.0",
     "@types/nodemailer": "^8.0.2",
     "@vercel/blob": "^2.8.0",
+    "@vercel/schedules": "^0.0.3",
     "bcryptjs": "^3.0.3",
     "csv-parse": "^7.0.3",
     "embla-carousel-autoplay": "^8.6.0",

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { reportError } from "@/lib/logger";
 
 // "Who did what", for the Super Admin's Audit log. Recording is best effort: it
 // runs after the change has been saved, and a failure here is logged but never
@@ -29,6 +30,6 @@ export async function audit(actor: string | { userId: string }, entry: AuditEntr
       },
     });
   } catch (error) {
-    console.error("Audit log write failed", entry.action, error);
+    reportError("Audit log write failed", error, { action: entry.action });
   }
 }

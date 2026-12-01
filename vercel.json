@@ -1,5 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["sin1"]
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "src/app/api/jobs/follow-up-reminders/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "follow-up-reminders": {
+      "schedule": "*/5 * * * *",
+      "function": "api/jobs/follow-up-reminders"
+    }
+  }
 }

@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/dal";
 import { applyOverride, detectMapping, FIELDS, planImport, type Field, type Problem } from "@/lib/leadImport";
 import { ImportFileError, readLeadTable } from "@/lib/leadImportFile";
 import { audit } from "@/lib/audit";
+import { reportError } from "@/lib/logger";
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
 
@@ -130,7 +131,7 @@ export async function importLeadsAction(formData: FormData): Promise<ImportResul
     };
   } catch (err) {
     if (err instanceof ImportFileError) return { error: err.message };
-    console.error("importLeadsAction failed", err);
+    reportError("importLeadsAction failed", err);
     return { error: "The import stopped part-way. Open the leads list to see what was added, then upload the file again: numbers already added are skipped, not doubled." };
   }
 }
