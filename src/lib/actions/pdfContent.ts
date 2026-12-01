@@ -60,7 +60,7 @@ export async function savePdfContentAction(
 
   revalidatePath("/admin/settings");
   // The operation-head contact prints on every package's PDF.
-  revalidatePublic("/packages", "layout");
+  await revalidatePublic("/packages", "layout");
 
   return { success: "Settings saved." };
 }

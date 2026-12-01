@@ -34,7 +34,7 @@ export async function saveServiceCategoriesAction(_prevState: FormState, formDat
 
   revalidatePath("/admin/cms/service-categories");
   revalidatePath("/staff/cms/service-categories");
-  revalidatePublic("/");
+  await revalidatePublic("/");
   redirect(`${basePathFor(session)}/cms/service-categories`);
 }
 
@@ -50,7 +50,7 @@ export async function saveTrustLogosAction(_prevState: FormState, formData: Form
 
   revalidatePath("/admin/cms/trust-logos");
   revalidatePath("/staff/cms/trust-logos");
-  revalidatePublic("/");
+  await revalidatePublic("/");
   redirect(`${basePathFor(session)}/cms/trust-logos`);
 }
 
@@ -66,6 +66,6 @@ export async function saveUspsAction(_prevState: FormState, formData: FormData):
 
   revalidatePath("/admin/cms/usps");
   revalidatePath("/staff/cms/usps");
-  revalidatePublic("/");
+  await revalidatePublic("/");
   redirect(`${basePathFor(session)}/cms/usps`);
 }
