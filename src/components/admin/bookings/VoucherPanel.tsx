@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_DOCUMENT_BYTES, megabytes } from "@/lib/uploadLimits";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Download, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { deleteVoucherAction, uploadVoucherAction, type FormState } from "@/lib/actions/vouchers";
@@ -47,6 +48,7 @@ export default function VoucherPanel({
   const [removing, startRemove] = useTransition();
   const [fileName, setFileName] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [tooBig, setTooBig] = useState(false);
 
   return (
     <section className="rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
@@ -104,7 +106,7 @@ export default function VoucherPanel({
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-ink-900" htmlFor="file">
-                File (PDF or Word, up to 20 MB)
+                File (PDF or Word, up to {megabytes(MAX_DOCUMENT_BYTES)})
               </label>
               <input
                 id="file"
@@ -112,12 +114,21 @@ export default function VoucherPanel({
                 type="file"
                 required
                 accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setTooBig((file?.size ?? 0) > MAX_DOCUMENT_BYTES);
+                  setFileName(file?.name ?? null);
+                }}
                 className="w-full rounded-xl border border-ink-200 bg-white px-3 py-1.5 text-sm text-ink-900 file:mr-3 file:rounded-full file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
               />
             </div>
           </div>
 
+          {tooBig && (
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600">
+              That file is bigger than {megabytes(MAX_DOCUMENT_BYTES)}. Compress it and choose it again.
+            </p>
+          )}
           {state && "error" in state && (
             <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600">{state.error}</p>
           )}
@@ -129,7 +140,7 @@ export default function VoucherPanel({
 
           <button
             type="submit"
-            disabled={pending || !fileName}
+            disabled={pending || !fileName || tooBig}
             className="mt-3 flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
           >
             {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ImageUp, Link2, Loader2, X } from "lucide-react";
 import { useUploadsEnabled } from "@/components/admin/UploadsProvider";
+import { MAX_IMAGE_BYTES, megabytes } from "@/lib/uploadLimits";
 
 const inputClass =
   "w-full rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
@@ -44,6 +45,10 @@ export default function ImageUrlField({
     if (!file) return;
 
     setError(null);
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError(`Images must be ${megabytes(MAX_IMAGE_BYTES)} or smaller. This one is too big.`);
+      return;
+    }
     setUploading(true);
     try {
       const body = new FormData();
@@ -154,7 +159,7 @@ export default function ImageUrlField({
               >
                 Choose image
               </button>
-              <p className="mt-2 text-xs text-ink-500">or drag and drop · JPG, PNG, WebP, AVIF or GIF · up to 8 MB</p>
+              <p className="mt-2 text-xs text-ink-500">or drag and drop · JPG, PNG, WebP, AVIF or GIF · up to {megabytes(MAX_IMAGE_BYTES)}</p>
             </>
           )}
         </div>

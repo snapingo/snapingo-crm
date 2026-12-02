@@ -35,7 +35,7 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
   const lead = { select: { id: true, name: true, phone: true } };
 
   const [users, records, calls, notes, followUps, payments] = await Promise.all([
-    db.staffUser.findMany({ where: { isActive: true }, select: { id: true, name: true, role: true, jobRole: true, isSuperAdmin: true }, orderBy: { name: "asc" } }),
+    db.staffUser.findMany({ select: { id: true, name: true, role: true, jobRole: true, isSuperAdmin: true, isActive: true }, orderBy: { name: "asc" } }),
     db.attendance.findMany({ where: { workDate: asDate(day) }, include: { breaks: { include: { breakType: { select: { name: true } } } } } }),
     db.callLog.findMany({ where: { startedAt: when }, include: { lead } }),
     db.leadNote.findMany({ where: { createdAt: when }, include: { lead } }),
@@ -66,8 +66,8 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
         active: Boolean(record || mine.length || myNotes.length || myFollowUps.length || myPayments.length),
       };
     })
-    // Super Admins are listed only on a day they did something.
-    .filter((r) => !r.isSuperAdmin || r.active);
+    // Super Admins, and accounts since switched off, are listed only on a day they did something.
+    .filter((r) => r.active || (r.isActive && !r.isSuperAdmin));
 
   const chosen = rows.find((r) => r.id === params.person);
   const timeline: Entry[] = [];

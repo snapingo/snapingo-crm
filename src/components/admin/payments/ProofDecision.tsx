@@ -4,12 +4,13 @@ import { useActionState, useState } from "react";
 import { decidePaymentProofAction, type FormState } from "@/lib/actions/paymentProofs";
 import { keepOnSubmit } from "@/lib/useKeptForm";
 
-export default function ProofDecision({ proofId, seen }: { proofId: string; seen: string }) {
+export default function ProofDecision({ proofId, seen, amount }: { proofId: string; seen: string; amount: number }) {
   const [state, action, pending] = useActionState<FormState, FormData>(decidePaymentProofAction.bind(null, proofId), undefined);
   const [rejecting, setRejecting] = useState(false);
   return (
     <form onSubmit={keepOnSubmit(action)} data-no-draft className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="seen" value={seen} />
+      <input type="hidden" name="amount" value={amount} />
       {rejecting ? (
         <>
           <input name="reason" required maxLength={300} placeholder="Why? (staff will see this)" className="w-56 rounded-xl border border-ink-200 px-3 py-1.5 text-sm" autoFocus />

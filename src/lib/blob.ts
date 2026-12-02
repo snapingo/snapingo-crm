@@ -1,5 +1,6 @@
 import "server-only";
 import { del, get, put } from "@vercel/blob";
+import { MAX_DOCUMENT_BYTES, MAX_IMAGE_BYTES, MAX_PROOF_BYTES, megabytes } from "@/lib/uploadLimits";
 
 // File storage for staff uploads: package/destination cover images, and the
 // booking vouchers that get attached to a trip.
@@ -33,8 +34,7 @@ import { del, get, put } from "@vercel/blob";
 const IMAGE_PREFIX = "images";
 const DOCUMENT_PREFIX = "documents";
 
-export const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
-const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024; // 20 MB
+export { MAX_IMAGE_BYTES };
 
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"] as const;
 
@@ -195,7 +195,7 @@ export async function uploadDocument(file: File): Promise<UploadResult | UploadF
   }
   if (file.size === 0) return { error: "That file is empty." };
   if (file.size > MAX_DOCUMENT_BYTES) {
-    return { error: `Documents must be ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB or smaller.` };
+    return { error: `Documents must be ${megabytes(MAX_DOCUMENT_BYTES)} or smaller.` };
   }
 
   const buffer = new Uint8Array(await file.arrayBuffer());
@@ -252,8 +252,6 @@ function isBlobUrl(value: string): boolean {
   }
 }
 
-// A Server Action's body is capped (next.config.ts, and 4.5 MB on Vercel).
-const MAX_PROOF_BYTES = 3 * 1024 * 1024;
 
 /** A payment screenshot or receipt: a photo or a PDF, kept in the private store. */
 export async function uploadPaymentProof(file: File): Promise<UploadResult | UploadFailure> {

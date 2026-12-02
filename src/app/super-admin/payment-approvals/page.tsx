@@ -59,7 +59,7 @@ export default async function PaymentApprovalsPage() {
           </a>
         </div>
         {r.status === "PENDING" ? (
-          <ProofDecision proofId={r.id} seen={r.blobUrl} />
+          <ProofDecision proofId={r.id} seen={r.blobUrl} amount={p.amount} />
         ) : (
           <p className={`text-sm font-semibold ${r.status === "APPROVED" ? "text-emerald-700" : "text-red-600"}`}>
             {r.status === "APPROVED" ? "Approved" : `Rejected: ${r.rejectReason}`}

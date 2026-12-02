@@ -77,8 +77,12 @@ export async function decidePaymentProofAction(proofId: string, _prev: FormState
   // Only the photo that was actually looked at: one replaced meanwhile has a
   // different stored address and must be seen first.
   const seen = String(formData.get("seen") ?? "");
-  const proof = await db.paymentProof.findUnique({ where: { id: proofId }, select: { bookingId: true } });
+  const proof = await db.paymentProof.findUnique({ where: { id: proofId }, select: { bookingId: true, paymentId: true } });
   if (!proof) return { error: "That photo no longer exists." };
+  const payment = await db.payment.findUnique({ where: { id: proof.paymentId }, select: { amount: true } });
+  if (!payment || String(payment.amount) !== formData.get("amount")) {
+    return { error: "The payment amount was changed just now. Reload and check it again." };
+  }
   const { count } = await db.paymentProof.updateMany({
     where: { id: proofId, blobUrl: seen },
     data: {
