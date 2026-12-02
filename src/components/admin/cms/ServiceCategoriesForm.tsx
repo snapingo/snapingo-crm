@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import { saveServiceCategoriesAction, type FormState } from "@/lib/actions/homepage";
 import CompactRows from "@/components/admin/cms/CompactRows";
@@ -13,7 +14,7 @@ export default function ServiceCategoriesForm({ initialRows }: { initialRows: Se
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveServiceCategoriesAction, undefined);
 
   return (
-    <form action={formAction} className="mt-6 w-full space-y-6 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 w-full space-y-6 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
       <CompactRows
         name="items"
         addLabel="Add Category"

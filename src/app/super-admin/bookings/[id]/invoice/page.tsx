@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import InvoiceView from "@/components/admin/bookings/InvoiceView";
 
-export default async function SuperAdminInvoicePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  redirect(`/admin/bookings/${id}/invoice`);
+  return <InvoiceView bookingId={id} />;
 }

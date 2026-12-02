@@ -70,8 +70,8 @@ export default function TodayBoard({ board }: { board: Board }) {
 
       <section aria-label="Needs your attention" className="grid gap-3 sm:grid-cols-3">
         <Attention href="/super-admin/attendance" count={attention.approvals} label="Approvals waiting" hint="Leave and sign-in-from-outside requests" />
-        <Attention href="/admin/leads?status=NEW" count={attention.unassigned} label="New leads, nobody assigned" hint="Give them to someone" />
-        <Attention href="/admin/follow-ups" count={attention.overdue} label="Follow-ups overdue" hint="The time passed and they are not done" />
+        <Attention href="/super-admin/leads?status=NEW" count={attention.unassigned} label="New leads, nobody assigned" hint="Give them to someone" />
+        <Attention href="/super-admin/follow-ups" count={attention.overdue} label="Follow-ups overdue" hint="The time passed and they are not done" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

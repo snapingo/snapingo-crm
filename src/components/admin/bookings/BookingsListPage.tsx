@@ -8,6 +8,9 @@ import { getSession } from "@/lib/dal";
 import { AutoFilterSelect } from "@/components/admin/AutoFilter";
 import AutoSearchInput from "@/components/admin/AutoSearchInput";
 import { formatBalance } from "@/lib/money";
+import DealBadge from "@/components/admin/payments/DealBadge";
+import { dealStatus } from "@/lib/dealStatus";
+import { proofsFor } from "@/lib/paymentProofs";
 import Pagination, { PAGE_SIZE } from "@/components/admin/Pagination";
 
 export default async function BookingsListPage({
@@ -48,6 +51,7 @@ export default async function BookingsListPage({
       take: PAGE_SIZE,
     }),
   ]);
+  const proofs = await proofsFor(bookings.map((b) => b.id));
 
   return (
     <div>
@@ -109,6 +113,11 @@ export default async function BookingsListPage({
                       {b.travelerName}
                     </Link>
                     <p className="text-xs text-ink-500">{b.phone}</p>
+                    {proofs && (
+                      <p className="mt-1">
+                        <DealBadge deal={dealStatus(b.totalAmount + b.taxAmount, b.payments.map((p) => ({ amount: p.amount, proof: proofs.get(p.id)?.status ?? null })))} />
+                      </p>
+                    )}
                     {b.deletedAt && (
                       <p className="mt-1 text-xs font-semibold text-red-600">
                         Deleted {b.deletedAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}

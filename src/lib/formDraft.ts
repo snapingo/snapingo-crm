@@ -27,7 +27,7 @@ export function currentPageKey(): string {
 }
 
 export function isPanelPath(pathname: string): boolean {
-  return pathname.startsWith("/admin") || pathname.startsWith("/staff");
+  return ["/admin", "/staff", "/super-admin"].some((p) => pathname.startsWith(p));
 }
 
 export function readPageDraft(pageKey: string): PageDraft | null {

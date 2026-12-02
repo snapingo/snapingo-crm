@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import { saveWorkStoryAction, type FormState } from "@/lib/actions/siteContent";
 import ImageUrlField from "@/components/admin/cms/ImageUrlField";
@@ -27,7 +28,7 @@ export default function WorkStoryForm({ defaults }: { defaults?: WorkStoryDefaul
   );
 
   return (
-    <form action={formAction} className="mt-6 max-w-xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 max-w-xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
       <div>
         <label className={labelClass} htmlFor="title">Title</label>
         <input id="title" name="title" required maxLength={120} defaultValue={defaults?.title} placeholder="A family week in Goa" className={inputClass} />

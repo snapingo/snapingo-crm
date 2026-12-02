@@ -1299,3 +1299,26 @@ model BreakLog {
   @@index([attendanceId])
   @@index([endedAt])
 }
+
+// The photo (or PDF) a staff member attaches to prove a payment was received,
+// and a Super Admin's decision on it. Deliberately no relations: the table can
+// be added without altering Booking or Payment, which the website also reads.
+model PaymentProof {
+  id           String    @id @default(cuid())
+  paymentId    String    @unique
+  bookingId    String
+  fileName     String
+  blobUrl      String
+  contentType  String
+  size         Int
+  uploadedById String
+  // PENDING, APPROVED or REJECTED (see src/lib/dealStatus.ts).
+  status       String    @default("PENDING")
+  decidedById  String?
+  decidedAt    DateTime?
+  rejectReason String?
+  createdAt    DateTime  @default(now())
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+}

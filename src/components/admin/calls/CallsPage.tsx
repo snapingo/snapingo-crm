@@ -60,7 +60,7 @@ export default async function CallsPage({
       include: { user: { select: { name: true } }, lead: { select: { id: true, name: true, phone: true } } },
     }),
     isAdmin
-      ? db.staffUser.findMany({ where: { isActive: true, role: "STAFF" }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+      ? db.staffUser.findMany({ where: { isActive: true, isSuperAdmin: false }, select: { id: true, name: true }, orderBy: { name: "asc" } })
       : Promise.resolve([] as { id: string; name: string }[]),
   ]);
 

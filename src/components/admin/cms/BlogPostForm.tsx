@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import { saveBlogPostAction, type FormState } from "@/lib/actions/cms";
 import ImageUrlField from "@/components/admin/cms/ImageUrlField";
@@ -29,7 +30,7 @@ export default function BlogPostForm({ isNew, defaults }: { isNew: boolean; defa
   );
 
   return (
-    <form action={formAction} className="mt-6 w-full space-y-6">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 w-full space-y-6">
       <FormSection title="Basic details">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <div>
@@ -37,10 +38,10 @@ export default function BlogPostForm({ isNew, defaults }: { isNew: boolean; defa
             <input
               id="id"
               name="id"
-              required
+              required={!isNew}
               readOnly={!isNew}
               defaultValue={defaults?.id}
-              placeholder="b7"
+              placeholder={isNew ? "Leave empty: made from the title" : ""}
               className={`${inputClass} ${!isNew ? "bg-ink-50 text-ink-400" : ""}`}
             />
           </div>

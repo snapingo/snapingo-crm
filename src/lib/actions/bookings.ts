@@ -1,14 +1,15 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSession, requireStaffFeature } from "@/lib/dal";
 import { createBookingSchema, addPaymentSchema } from "@/lib/validation/booking";
-import type { SessionPayload } from "@/lib/session";
 import { withNewTripId } from "@/lib/tripIdServer";
 import { canAccessLead } from "@/lib/leads";
 import { audit } from "@/lib/audit";
+import { reportError } from "@/lib/logger";
 
 export type FormState = { error: string } | undefined;
 
@@ -18,9 +19,6 @@ export type FormState = { error: string } | undefined;
 // /staff booking routes unconditionally - revalidatePath on a path with no
 // matching route is a harmless no-op, and this keeps whichever panel the
 // caller isn't in from ever showing stale data.
-function basePathFor(session: SessionPayload): string {
-  return session.role === "ADMIN" ? "/admin" : "/staff";
-}
 
 function revalidateBookingPaths(bookingId?: string) {
   revalidatePath("/admin/bookings");
@@ -116,7 +114,7 @@ export async function createBookingAction(_prevState: FormState, formData: FormD
 
   await audit(session, { action: "booking.create", entity: "booking", entityId: booking.id, summary: `Created booking ${booking.tripId ?? booking.id}${parsed.data.leadId ? " from a lead" : ""}` });
   revalidateBookingPaths();
-  redirect(`${basePathFor(session)}/bookings/${booking.id}`);
+  redirect(`${await currentPanel(session)}/bookings/${booking.id}`);
 }
 
 export async function updateBookingAction(bookingId: string, _prevState: FormState, formData: FormData): Promise<FormState> {
@@ -134,7 +132,7 @@ export async function updateBookingAction(bookingId: string, _prevState: FormSta
 
   await audit(session, { action: "booking.update", entity: "booking", entityId: bookingId, summary: "Edited the booking details" });
   revalidateBookingPaths(bookingId);
-  redirect(`${basePathFor(session)}/bookings/${bookingId}`);
+  redirect(`${await currentPanel(session)}/bookings/${bookingId}`);
 }
 
 export async function deleteBookingAction(bookingId: string): Promise<void> {
@@ -216,6 +214,7 @@ export async function deletePaymentAction(paymentId: string): Promise<void> {
   if (!payment || payment.booking.deletedAt) return;
 
   await db.payment.delete({ where: { id: paymentId } });
+  await db.paymentProof.deleteMany({ where: { paymentId } }).catch((error) => reportError("payment proof could not be removed", error));
   await audit(session, { action: "payment.delete", entity: "booking", entityId: payment.bookingId, summary: `Deleted a recorded payment of ${payment.amount} (${payment.mode})` });
   revalidateBookingPaths(payment.bookingId);
 }
@@ -246,6 +245,9 @@ export async function updatePaymentAction(paymentId: string, formData: FormData)
     // Notes cleared in the form must clear the stored note, hence null.
     data: { amount, mode, notes: notes ?? null, ...(paidAt ? { paidAt } : {}) },
   });
+  await db.paymentProof
+    .updateMany({ where: { paymentId, status: "APPROVED" }, data: { status: "PENDING", decidedById: null, decidedAt: null } })
+    .catch((error) => reportError("payment proof could not be reset", error));
   await audit(session, { action: "payment.update", entity: "booking", entityId: payment.bookingId, summary: `Corrected a payment to ${amount} (${mode})` });
   revalidateBookingPaths(payment.bookingId);
 }

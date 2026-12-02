@@ -1,5 +1,6 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/dal";
@@ -36,5 +37,6 @@ export async function saveRolePermissionsAction(_prevState: FormState, formData:
   // permissions table fresh on every request (see src/lib/rolePermissions.ts),
   // so this takes effect for staff immediately without a cache to bust.
   revalidatePath("/admin/permissions");
-  redirect("/admin/permissions");
+  revalidatePath("/super-admin/permissions");
+  redirect(`${await currentPanel(session)}/permissions`);
 }

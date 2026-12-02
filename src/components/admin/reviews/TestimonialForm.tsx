@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import type { FormState } from "@/lib/actions/reviews";
 import ImageUrlField from "@/components/admin/cms/ImageUrlField";
@@ -20,7 +21,7 @@ export default function TestimonialForm({
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
-    <form action={formAction} className="mt-6 max-w-2xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 max-w-2xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <label className={labelClass} htmlFor="name">Customer Name</label>

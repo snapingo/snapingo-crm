@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import { saveFlightAction, type FormState } from "@/lib/actions/cms";
 import CustomSelect from "@/components/CustomSelect";
@@ -26,7 +27,7 @@ export default function FlightForm({ isNew, defaults }: { isNew: boolean; defaul
   const [flightClass, setFlightClass] = useState(defaults?.flightClass ?? "economy");
 
   return (
-    <form action={formAction} className="mt-6 max-w-xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 max-w-xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
       <div>
         <label className={labelClass} htmlFor="id">Flight ID</label>
         <input id="id" name="id" required readOnly={!isNew} defaultValue={defaults?.id} placeholder="del-goa-indigo-eco" className={`${inputClass} ${!isNew ? "bg-ink-50 text-ink-400" : ""}`} />

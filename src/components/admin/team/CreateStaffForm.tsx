@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useRef, useState } from "react";
 import { createStaffAction, type FormState } from "@/lib/actions/team";
 import { jobRoleOptions } from "@/lib/permissions";
@@ -24,7 +25,7 @@ export default function CreateStaffForm() {
   }, undefined);
 
   return (
-    <form ref={formRef} action={action} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <form ref={formRef} onSubmit={keepOnSubmit(action)} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
       <input type="hidden" name="role" value="STAFF" />
       <div>
         <label className={labelClass} htmlFor="name">Name</label>

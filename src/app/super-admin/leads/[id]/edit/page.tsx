@@ -2,5 +2,5 @@ import CustomPackageFormPage from "@/components/admin/customPackages/CustomPacka
 
 export default async function SuperAdminEditLeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <CustomPackageFormPage editLeadId={id} />;
+  return <CustomPackageFormPage basePath="/super-admin" editLeadId={id} />;
 }

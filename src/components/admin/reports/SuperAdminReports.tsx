@@ -63,7 +63,7 @@ export default async function SuperAdminReports({ searchParams }: { searchParams
   const today = todayIst();
 
   const staff = await db.staffUser.findMany({
-    where: { isActive: true, role: "STAFF", jobRole: { not: null } },
+    where: { isActive: true, isSuperAdmin: false },
     select: { id: true, name: true, jobRole: true },
     orderBy: { name: "asc" },
   });
@@ -101,7 +101,7 @@ export default async function SuperAdminReports({ searchParams }: { searchParams
           <h1 className="font-heading text-2xl font-bold text-ink-900">Reports</h1>
           <p className="mt-1 text-sm text-ink-500">
             The whole team in one place. For source and destination charts see{" "}
-            <Link href="/admin/reports" className="font-semibold text-brand-700 hover:underline">
+            <Link href="/super-admin/lead-report" className="font-semibold text-brand-700 hover:underline">
               Lead Report
             </Link>
             ; for attendance see{" "}
@@ -224,7 +224,7 @@ async function Team({ staff, rangeLeads, delayOf, calls, from, to, today, now }:
                 <tr key={p.id}>
                   <td className="px-5 py-2">
                     <p className="font-medium text-ink-900">{p.name}</p>
-                    <p className="text-xs text-ink-500">{p.jobRole ? jobRoleLabels[p.jobRole] : ""}</p>
+                    <p className="text-xs text-ink-500">{p.jobRole ? jobRoleLabels[p.jobRole] : "Admin"}</p>
                   </td>
                   <td className={td}>
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${dayStyle[status]}`}>{status === "upcoming" ? "Not in yet" : dayLabel[status]}</span>
@@ -416,7 +416,7 @@ async function LeadsTab({ rangeLeads, now }: { rangeLeads: RangeLead[]; now: Dat
                 {untouched.map((l) => (
                   <tr key={l.id}>
                     <td className="px-5 py-2">
-                      <Link href={`/admin/leads/${l.id}`} className="font-medium text-brand-700 hover:underline">
+                      <Link href={`/super-admin/leads/${l.id}`} className="font-medium text-brand-700 hover:underline">
                         {l.name || l.phone || "Lead"}
                       </Link>
                     </td>

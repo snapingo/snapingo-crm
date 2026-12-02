@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useId, useState, useTransition } from "react";
 import { BellPlus, Check, Pencil, Trash2 } from "lucide-react";
 import type { FormState } from "@/lib/actions/admin-leads";
@@ -38,7 +39,7 @@ function FollowUpForm({
   }, undefined);
 
   return (
-    <form action={formAction} className="mt-3 flex flex-col gap-3 rounded-xl border border-ink-100 bg-ink-50/40 p-4">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-3 flex flex-col gap-3 rounded-xl border border-ink-100 bg-ink-50/40 p-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelClass} htmlFor={`${uid}-date`}>

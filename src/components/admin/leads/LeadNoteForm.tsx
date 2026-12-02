@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import { Plus } from "lucide-react";
 import { addLeadNoteAction, type FormState } from "@/lib/actions/admin-leads";
@@ -49,7 +50,7 @@ export default function LeadNoteForm({ leadId }: { leadId: string }) {
   }
 
   return (
-    <form action={formAction} className="mt-4 flex flex-col gap-3 rounded-xl border border-ink-100 bg-ink-50/40 p-4">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-4 flex flex-col gap-3 rounded-xl border border-ink-100 bg-ink-50/40 p-4">
       <div>
         <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-ink-900">Status</p>
         <CustomSelect

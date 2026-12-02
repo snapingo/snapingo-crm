@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import ContentBlocksEditor, { type EditableContentBlock } from "@/components/admin/ContentBlocksEditor";
 import FormSection from "@/components/admin/FormSection";
@@ -121,7 +122,7 @@ export default function PackageForm({
     .map((o) => o.label);
 
   return (
-    <form action={formAction} className="mt-6 w-full space-y-6">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 w-full space-y-6">
       {/* Edits post the existing id straight back: it's the package's public
           URL, so it is never regenerated from a retitled package. New
           packages post nothing and the server derives the id from the title. */}

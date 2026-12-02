@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import { saveTeamMemberAction, type FormState } from "@/lib/actions/siteContent";
 import ImageUrlField from "@/components/admin/cms/ImageUrlField";
@@ -26,7 +27,7 @@ export default function TeamMemberForm({ defaults }: { defaults?: TeamMemberDefa
   );
 
   return (
-    <form action={formAction} className="mt-6 max-w-xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 max-w-xl space-y-5 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
       <div>
         <label className={labelClass} htmlFor="name">Name</label>
         <input id="name" name="name" required maxLength={80} defaultValue={defaults?.name} placeholder="Riya Sharma" className={inputClass} />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { keepOnSubmit } from "@/lib/useKeptForm";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
 import {
@@ -53,9 +54,14 @@ function useRun() {
 }
 
 export function LeaveForm({ today }: { today: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(async (_p, fd) => requestLeaveAction(fd), undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState<FormState, FormData>(async (_p, fd) => {
+    const result = await requestLeaveAction(fd);
+    if (result && "success" in result) formRef.current?.reset();
+    return result;
+  }, undefined);
   return (
-    <form action={action} className="space-y-3">
+    <form ref={formRef} onSubmit={keepOnSubmit(action)} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           <span className="font-medium text-ink-700">From</span>
@@ -141,7 +147,7 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
   const rule = useRun();
   return (
     <div className="space-y-6">
-      <form action={action} className="space-y-5 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
+      <form onSubmit={keepOnSubmit(action)} className="space-y-5 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
         <h2 className="font-heading text-base font-bold text-ink-900">Shift and office</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm">
@@ -295,11 +301,16 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
 }
 
 export function HolidayForms({ today }: { today: string }) {
-  const [addState, add, adding] = useActionState<FormState, FormData>(addHolidayAction, undefined);
+  const addRef = useRef<HTMLFormElement>(null);
+  const [addState, add, adding] = useActionState<FormState, FormData>(async (prev, fd) => {
+    const result = await addHolidayAction(prev, fd);
+    if (result && "success" in result) addRef.current?.reset();
+    return result;
+  }, undefined);
   const imp = useRun();
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <form action={add} className="space-y-3 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
+      <form ref={addRef} onSubmit={keepOnSubmit(add)} className="space-y-3 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
         <h2 className="font-heading text-base font-bold text-ink-900">Add a holiday</h2>
         <label className="block text-sm">
           <span className="font-medium text-ink-700">Date</span>

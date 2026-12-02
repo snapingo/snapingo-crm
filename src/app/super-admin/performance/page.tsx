@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 
 export default async function SuperAdminPerformancePage() {
   const staff = await db.staffUser.findMany({
-    where: { isActive: true, role: "STAFF" },
+    where: { isActive: true, isSuperAdmin: false },
     orderBy: { name: "asc" },
     include: {
       assignedLeads: { select: { status: true } },

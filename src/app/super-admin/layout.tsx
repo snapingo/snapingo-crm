@@ -6,6 +6,7 @@ import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
 import { getPortal, switcherLinks } from "@/lib/portals/registry";
 import { countApprovalsPending } from "@/lib/attendanceData";
+import { countProofsPending } from "@/lib/paymentProofs";
 import { countFollowUpsDue } from "@/lib/followUpQueries";
 import { db } from "@/lib/db";
 
@@ -21,10 +22,11 @@ export default async function SuperAdminLayout({ children }: { children: ReactNo
   const session = await requireSuperAdmin();
   const portal = getPortal("super-admin");
   // Only the sidebar badge: the page still opens if this one count fails.
-  const [approvalsPending, newLeads, followUpsDue] = await Promise.all([
+  const [approvalsPending, newLeads, followUpsDue, paymentsPending] = await Promise.all([
     countApprovalsPending().catch(() => 0),
     db.lead.count({ where: { status: "NEW" } }).catch(() => 0),
     countFollowUpsDue(session).catch(() => 0),
+    countProofsPending(),
   ]);
 
   return (
@@ -32,7 +34,7 @@ export default async function SuperAdminLayout({ children }: { children: ReactNo
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
       rootHref={portal.basePath}
-      sections={buildNav(portal, { badges: { approvalsPending, newLeads, followUpsDue } })}
+      sections={buildNav(portal, { badges: { approvalsPending, newLeads, followUpsDue, paymentsPending } })}
       switcher={switcherLinks("super-admin", { role: "ADMIN", superAdmin: session.superAdmin })}
     >
       {children}

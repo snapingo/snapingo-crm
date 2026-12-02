@@ -1,5 +1,6 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -7,7 +8,6 @@ import { requireStaffFeature } from "@/lib/dal";
 import { audit } from "@/lib/audit";
 import { revalidatePublic } from "@/lib/websiteRefresh";
 import { formValues, teamMemberSchema, workStorySchema } from "@/lib/validation/siteContent";
-import type { SessionPayload } from "@/lib/session";
 
 // The website's "Our Team" and "Our Work" pages. Anyone with the matching
 // permission (every job role has it by default) can add, edit or remove an
@@ -17,7 +17,6 @@ import type { SessionPayload } from "@/lib/session";
 
 export type FormState = { error: string } | undefined;
 
-const basePathFor = (session: SessionPayload) => (session.role === "ADMIN" ? "/admin" : "/staff");
 
 function refreshPanels(path: string) {
   revalidatePath(`/admin/cms/${path}`);
@@ -46,7 +45,7 @@ export async function saveTeamMemberAction(id: string | null, _prev: FormState, 
   await audit(session, { action: "team.save", entity: "team", entityId: savedId ?? undefined, summary: `${id ? "Edited" : "Added"} ${rest.name} on the website's Our Team page` });
   refreshPanels("team");
   await revalidatePublic("/team");
-  redirect(`${basePathFor(session)}/cms/team`);
+  redirect(`${await currentPanel(session)}/cms/team`);
 }
 
 export async function deleteTeamMemberAction(id: string): Promise<void> {
@@ -85,7 +84,7 @@ export async function saveWorkStoryAction(id: string | null, _prev: FormState, f
   await audit(session, { action: "work.save", entity: "work", entityId: savedId ?? undefined, summary: `${id ? "Edited" : "Added"} the trip story "${rest.title}" on the website's Our Work page` });
   refreshPanels("our-work");
   await revalidatePublic("/our-work");
-  redirect(`${basePathFor(session)}/cms/our-work`);
+  redirect(`${await currentPanel(session)}/cms/our-work`);
 }
 
 export async function deleteWorkStoryAction(id: string): Promise<void> {

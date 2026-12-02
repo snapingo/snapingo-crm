@@ -1,14 +1,15 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { revalidatePublic } from "@/lib/websiteRefresh";
 import { audit } from "@/lib/audit";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
-import type { SessionPayload } from "@/lib/session";
 import { formatDuration } from "@/lib/durationHelpers";
 import { slugify, uniqueSlug } from "@/lib/slug";
+import { fieldError } from "@/lib/validation/fieldError";
 import { withNewPackageCode } from "@/lib/packageCodeServer";
 import {
   packageSchema,
@@ -52,8 +53,14 @@ async function requireFlightEditor() {
   return requireStaffFeature("flightsEdit");
 }
 
-function basePathFor(session: SessionPayload): string {
-  return session.role === "ADMIN" ? "/admin" : "/staff";
+
+// IDs that become part of a web address: "Goa Trip 2026" is saved as
+// "goa-trip-2026" instead of being refused. Only for new records - an existing
+// ID must stay exactly as stored.
+function tidyUrlId(formData: FormData, field: string, fallback?: string) {
+  const typed = String(formData.get(field) ?? "").trim();
+  const source = typed || (fallback ? String(formData.get(fallback) ?? "") : "");
+  formData.set(field, slugify(source));
 }
 
 function parse(formData: FormData) {
@@ -68,7 +75,7 @@ function parse(formData: FormData) {
 export async function savePackageAction(isNew: boolean, _prevState: FormState, formData: FormData): Promise<FormState> {
   const session = await requirePackageEditor();
   const parsed = packageSchema.safeParse(parse(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  if (!parsed.success) return { error: fieldError(parsed.error) };
 
   const {
     id: postedId,
@@ -157,7 +164,7 @@ export async function savePackageAction(isNew: boolean, _prevState: FormState, f
   revalidatePath("/staff/cms/packages");
   await revalidatePublic("/packages");
   await revalidatePublic(`/packages/${id}`);
-  redirect(`${basePathFor(session)}/cms/packages`);
+  redirect(`${await currentPanel(session)}/cms/packages`);
 }
 
 export async function deletePackageAction(id: string): Promise<void> {
@@ -175,8 +182,9 @@ export async function deletePackageAction(id: string): Promise<void> {
 
 export async function saveDestinationAction(isNew: boolean, _prevState: FormState, formData: FormData): Promise<FormState> {
   const session = await requireDestinationEditor();
+  if (isNew) tidyUrlId(formData, "slug", "name");
   const parsed = destinationSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  if (!parsed.success) return { error: fieldError(parsed.error) };
   const { slug, highlights, ...data } = parsed.data;
 
   if (isNew) {
@@ -195,7 +203,7 @@ export async function saveDestinationAction(isNew: boolean, _prevState: FormStat
   revalidatePath("/staff/cms/destinations");
   await revalidatePublic("/destinations");
   await revalidatePublic(`/destinations/${slug}`);
-  redirect(`${basePathFor(session)}/cms/destinations`);
+  redirect(`${await currentPanel(session)}/cms/destinations`);
 }
 
 export async function deleteDestinationAction(slug: string): Promise<void> {
@@ -214,7 +222,7 @@ export async function deleteDestinationAction(slug: string): Promise<void> {
 export async function saveServiceAction(isNew: boolean, _prevState: FormState, formData: FormData): Promise<FormState> {
   const session = await requireContentEditor();
   const parsed = serviceSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  if (!parsed.success) return { error: fieldError(parsed.error) };
   const { slug, highlights, ...data } = parsed.data;
 
   if (isNew) {
@@ -233,7 +241,7 @@ export async function saveServiceAction(isNew: boolean, _prevState: FormState, f
   revalidatePath("/staff/cms/services");
   await revalidatePublic("/services");
   await revalidatePublic(`/services/${slug}`);
-  redirect(`${basePathFor(session)}/cms/services`);
+  redirect(`${await currentPanel(session)}/cms/services`);
 }
 
 // ---------------------------------------------------------------------------
@@ -242,8 +250,16 @@ export async function saveServiceAction(isNew: boolean, _prevState: FormState, f
 
 export async function saveBlogPostAction(isNew: boolean, _prevState: FormState, formData: FormData): Promise<FormState> {
   const session = await requireBlogEditor();
+  // A new post may leave the Post ID empty: it is then made from the title.
+  if (isNew && !String(formData.get("id") ?? "").trim()) {
+    const base = slugify(String(formData.get("title") ?? ""));
+    if (base) {
+      const free = await uniqueSlug(base, async (c) => Boolean(await db.blogPost.findUnique({ where: { id: c }, select: { id: true } })));
+      formData.set("id", free);
+    }
+  } else if (isNew) tidyUrlId(formData, "id");
   const parsed = blogPostSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  if (!parsed.success) return { error: fieldError(parsed.error) };
   const { id, content, ...data } = parsed.data;
 
   if (isNew) {
@@ -262,7 +278,7 @@ export async function saveBlogPostAction(isNew: boolean, _prevState: FormState, 
   revalidatePath("/staff/cms/blog");
   await revalidatePublic("/blog");
   await revalidatePublic(`/blog/${id}`);
-  redirect(`${basePathFor(session)}/cms/blog`);
+  redirect(`${await currentPanel(session)}/cms/blog`);
 }
 
 export async function deleteBlogPostAction(id: string): Promise<void> {
@@ -280,8 +296,9 @@ export async function deleteBlogPostAction(id: string): Promise<void> {
 
 export async function saveHotelAction(isNew: boolean, _prevState: FormState, formData: FormData): Promise<FormState> {
   const session = await requireHotelEditor();
+  if (isNew) tidyUrlId(formData, "id", "name");
   const parsed = hotelSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  if (!parsed.success) return { error: fieldError(parsed.error) };
   const { id, ...data } = parsed.data;
 
   if (isNew) {
@@ -296,7 +313,7 @@ export async function saveHotelAction(isNew: boolean, _prevState: FormState, for
   revalidatePath("/admin/cms/hotels");
   revalidatePath("/staff/cms/hotels");
   revalidatePath("/staff/hotels");
-  redirect(`${basePathFor(session)}/cms/hotels`);
+  redirect(`${await currentPanel(session)}/cms/hotels`);
 }
 
 export async function deleteHotelAction(id: string): Promise<void> {
@@ -314,8 +331,9 @@ export async function deleteHotelAction(id: string): Promise<void> {
 
 export async function saveFlightAction(isNew: boolean, _prevState: FormState, formData: FormData): Promise<FormState> {
   const session = await requireFlightEditor();
+  if (isNew) tidyUrlId(formData, "id");
   const parsed = flightSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  if (!parsed.success) return { error: fieldError(parsed.error) };
   const { id, ...data } = parsed.data;
 
   if (isNew) {
@@ -330,7 +348,7 @@ export async function saveFlightAction(isNew: boolean, _prevState: FormState, fo
   revalidatePath("/admin/cms/flights");
   revalidatePath("/staff/cms/flights");
   revalidatePath("/staff/flights");
-  redirect(`${basePathFor(session)}/cms/flights`);
+  redirect(`${await currentPanel(session)}/cms/flights`);
 }
 
 export async function deleteFlightAction(id: string): Promise<void> {

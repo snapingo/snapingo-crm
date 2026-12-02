@@ -6,7 +6,8 @@ import { requireStaffFeature } from "@/lib/dal";
 import { canAccessLead } from "@/lib/leads";
 import { logLeadActivity } from "@/lib/leadActivity";
 import { FUTURE_SLACK_MS, dialNumber, formatTalkTime, logCallSchema, outcomeLabels } from "@/lib/callLog";
-import { istStartOfDay } from "@/lib/followUps";
+import { formatDueIst, istStartOfDay } from "@/lib/followUps";
+import { statusLabels } from "@/components/admin/leads/statusStyles";
 import type { FormState } from "@/lib/actions/admin-leads";
 
 // Logging a call is part of working a lead, so it sits behind the "leads"
@@ -33,8 +34,10 @@ export async function logCallAction(leadId: string, _prev: FormState, formData: 
   const startedAt = input.startedAt ?? new Date();
   if (startedAt.getTime() > Date.now() + FUTURE_SLACK_MS) return { error: "A call can't be in the future." };
 
+  if (input.followUpAt && input.followUpAt.getTime() < Date.now()) return { error: "Pick a time in the future to call again." };
+
   const [lead, actor] = await Promise.all([
-    db.lead.findUnique({ where: { id: leadId }, select: { phone: true } }),
+    db.lead.findUnique({ where: { id: leadId }, select: { phone: true, status: true } }),
     db.staffUser.findUnique({ where: { id: session.userId }, select: { name: true } }),
   ]);
   if (!lead) return { error: "This lead no longer exists." };
@@ -58,6 +61,18 @@ export async function logCallAction(leadId: string, _prev: FormState, formData: 
     "NOTE_ADDED",
     `${actor?.name ?? "Someone"} logged a call: ${outcomeLabels[input.outcome]}${talk}`,
   );
+
+  // A closed, converted or cancelled lead is not reopened by logging a call.
+  const open = ["NEW", "ASSIGNED", "CONTACTED", "QUOTED"].includes(lead.status);
+  if (input.leadStatus && open && input.leadStatus !== lead.status) {
+    await db.lead.update({ where: { id: leadId }, data: { status: input.leadStatus } });
+    await logLeadActivity(leadId, "STATUS_CHANGED", `${actor?.name ?? "Someone"} changed status to ${statusLabels[input.leadStatus]}`);
+  }
+  if (input.followUpAt) {
+    await db.leadFollowUp.create({ data: { leadId, createdById: session.userId, dueAt: input.followUpAt, note: input.note } });
+    await logLeadActivity(leadId, "NOTE_ADDED", `${actor?.name ?? "Someone"} scheduled a follow-up for ${formatDueIst(input.followUpAt)}`);
+    for (const base of ["/admin", "/staff", "/super-admin"]) revalidatePath(`${base}/follow-ups`);
+  }
 
   revalidateCalls(leadId);
   return { success: "Call saved." };

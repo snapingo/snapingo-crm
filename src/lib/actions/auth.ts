@@ -1,5 +1,6 @@
 "use server";
 
+import { homePanel } from "@/lib/panel";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -122,7 +123,7 @@ export async function loginAction(portal: StaffRole, _prevState: LoginState, for
 
   await createSession(user.id, user.role, user.jobRole, user.isSuperAdmin, sessionVersion(user.passwordHash));
   await audit(user.id, { action: "auth.login", entity: "staff", entityId: user.id, summary: `Signed in to the ${user.role === "ADMIN" ? "admin" : "staff"} portal from ${ip}` });
-  redirect(user.role === "ADMIN" ? "/admin" : "/staff");
+  redirect(homePanel({ role: user.role, superAdmin: user.isSuperAdmin }));
 }
 
 export async function logoutAction(): Promise<void> {

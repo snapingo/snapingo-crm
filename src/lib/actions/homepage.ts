@@ -1,19 +1,16 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { revalidatePublic } from "@/lib/websiteRefresh";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
-import type { SessionPayload } from "@/lib/session";
 import { serviceCategoriesSchema, trustLogosSchema, uspsSchema } from "@/lib/validation/homepage";
 import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
-function basePathFor(session: SessionPayload): string {
-  return session.role === "ADMIN" ? "/admin" : "/staff";
-}
 
 function parseRows(formData: FormData): unknown {
   try {
@@ -37,7 +34,7 @@ export async function saveServiceCategoriesAction(_prevState: FormState, formDat
   revalidatePath("/admin/cms/service-categories");
   revalidatePath("/staff/cms/service-categories");
   await revalidatePublic("/");
-  redirect(`${basePathFor(session)}/cms/service-categories`);
+  redirect(`${await currentPanel(session)}/cms/service-categories`);
 }
 
 export async function saveTrustLogosAction(_prevState: FormState, formData: FormData): Promise<FormState> {
@@ -54,7 +51,7 @@ export async function saveTrustLogosAction(_prevState: FormState, formData: Form
   revalidatePath("/admin/cms/trust-logos");
   revalidatePath("/staff/cms/trust-logos");
   await revalidatePublic("/");
-  redirect(`${basePathFor(session)}/cms/trust-logos`);
+  redirect(`${await currentPanel(session)}/cms/trust-logos`);
 }
 
 export async function saveUspsAction(_prevState: FormState, formData: FormData): Promise<FormState> {
@@ -71,5 +68,5 @@ export async function saveUspsAction(_prevState: FormState, formData: FormData):
   revalidatePath("/admin/cms/usps");
   revalidatePath("/staff/cms/usps");
   await revalidatePublic("/");
-  redirect(`${basePathFor(session)}/cms/usps`);
+  redirect(`${await currentPanel(session)}/cms/usps`);
 }

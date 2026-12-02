@@ -5,6 +5,9 @@ import { parseDueInput } from "@/lib/followUps";
 // call (the reference CRM does the same where there is no calling provider).
 // Pure rules, no database, so they can be tested.
 
+// Where the lead stands after the call. Only forward steps staff take on a call;
+// converting and cancelling keep their own screens.
+export const callLeadStatuses = ["CONTACTED", "QUOTED"] as const;
 export const callDirections = ["OUTGOING", "INCOMING"] as const;
 export const callOutcomes = ["CONNECTED", "NOT_PICKED", "BUSY", "SWITCHED_OFF", "MISSED"] as const;
 export type CallDirectionValue = (typeof callDirections)[number];
@@ -46,6 +49,10 @@ export const logCallSchema = z
     date: z.string().trim().optional().default(""),
     time: z.string().trim().optional().default(""),
     note: z.string().trim().max(500, "Keep the note under 500 characters").optional(),
+    leadStatus: z.enum(callLeadStatuses).or(z.literal("")).optional(),
+    // "Call again on": makes a follow-up.
+    followDate: z.string().trim().optional().default(""),
+    followTime: z.string().trim().optional().default(""),
   })
   .superRefine((v, ctx) => {
     if (!outcomesFor(v.direction).includes(v.outcome)) {
@@ -63,6 +70,11 @@ export const logCallSchema = z
     } else if (v.date && v.time && !parseDueInput(v.date, v.time)) {
       ctx.addIssue({ code: "custom", path: ["date"], message: "Pick a valid date and time." });
     }
+    if (Boolean(v.followDate) !== Boolean(v.followTime)) {
+      ctx.addIssue({ code: "custom", path: ["followDate"], message: "For calling again, give both the date and the time." });
+    } else if (v.followDate && !parseDueInput(v.followDate, v.followTime)) {
+      ctx.addIssue({ code: "custom", path: ["followDate"], message: "Pick a valid date and time to call again." });
+    }
   })
   .transform((v) => {
     const talk = v.minutes * 60 + v.seconds;
@@ -73,6 +85,8 @@ export const logCallSchema = z
       durationSec: v.outcome === "CONNECTED" ? talk : null,
       startedAt: v.date && v.time ? parseDueInput(v.date, v.time) : null,
       note: v.note ? v.note : null,
+      leadStatus: v.leadStatus || null,
+      followUpAt: v.followDate && v.followTime ? parseDueInput(v.followDate, v.followTime) : null,
     };
   });
 

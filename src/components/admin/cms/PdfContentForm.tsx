@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import { savePdfContentAction, type FormState } from "@/lib/actions/pdfContent";
 
@@ -20,7 +21,7 @@ export default function PdfContentForm({
   );
 
   return (
-    <form action={formAction} className="mt-6 space-y-6">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 space-y-6">
       <div className="rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
         <h2 className="font-heading text-base font-bold text-ink-900">Contact & rates</h2>
         <p className="mt-1 text-sm text-ink-500">

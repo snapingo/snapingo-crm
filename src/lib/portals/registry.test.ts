@@ -258,6 +258,7 @@ describe("Super Admin portal sidebar", () => {
         heading: "Bookings & Trips",
         items: [
           "Booking Management | /super-admin/bookings",
+          "Payment Approvals | /super-admin/payment-approvals",
           "Invoices | /super-admin/invoices",
           "Payments | /super-admin/payments",
           "Ongoing Trips | /super-admin/trips-ongoing",
@@ -269,11 +270,12 @@ describe("Super Admin portal sidebar", () => {
       {
         heading: "Team",
         items: [
+          "Daily Team Report | /super-admin/daily-report",
           "Team Attendance | /super-admin/attendance",
           "Holidays | /super-admin/holidays",
           "Performance | /super-admin/performance",
-          "Staff Accounts | /admin/team",
-          "Role Permissions | /admin/permissions",
+          "Staff Accounts | /super-admin/team",
+          "Role Permissions | /super-admin/permissions",
         ],
       },
       {

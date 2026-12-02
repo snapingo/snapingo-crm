@@ -12,6 +12,10 @@ import RestoreButton from "@/components/admin/RestoreButton";
 import { formatBalance } from "@/lib/money";
 import { isPrivateBlobConfigured } from "@/lib/blob";
 import VoucherPanel from "@/components/admin/bookings/VoucherPanel";
+import DealBadge from "@/components/admin/payments/DealBadge";
+import PaymentProofRow from "@/components/admin/payments/PaymentProofRow";
+import { dealStatus } from "@/lib/dealStatus";
+import { proofsFor } from "@/lib/paymentProofs";
 import FormSelect from "@/components/admin/FormSelect";
 
 const PAYMENT_MODES = ["UPI", "Cash", "Bank Transfer", "Card", "Cheque"];
@@ -46,12 +50,15 @@ export default async function BookingDetailView({ bookingId, basePath = "/admin"
   const grandTotal = booking.totalAmount + booking.taxAmount;
   const balance = grandTotal - paid;
   const balanceDisplay = formatBalance(balance);
+  const proofs = await proofsFor([booking.id]);
+  const deal = proofs && dealStatus(grandTotal, booking.payments.map((p) => ({ amount: p.amount, proof: proofs.get(p.id)?.status ?? null })));
 
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold text-ink-900">{booking.travelerName}</h1>
+          {deal && <p className="mt-1"><DealBadge deal={deal} /></p>}
           <p className="mt-1 text-sm text-ink-500">
             {booking.phone} · Booked by {booking.createdBy.name} on {fmtDate(booking.createdAt)}
           </p>
@@ -153,8 +160,8 @@ export default async function BookingDetailView({ bookingId, basePath = "/admin"
           <h2 className="font-heading text-base font-bold text-ink-900">Payments</h2>
           <div className="mt-4 space-y-3">
             {booking.payments.map((p) => (
+              <div key={p.id} className="space-y-1.5">
               <PaymentItem
-                key={p.id}
                 amount={p.amount}
                 mode={p.mode}
                 notes={p.notes}
@@ -166,6 +173,8 @@ export default async function BookingDetailView({ bookingId, basePath = "/admin"
                 action={updatePaymentAction.bind(null, p.id)}
                 deleteAction={deletePaymentAction.bind(null, p.id)}
               />
+              {proofs && <PaymentProofRow paymentId={p.id} proof={proofs.get(p.id)} canUpload={!archived} />}
+              </div>
             ))}
             {booking.payments.length === 0 && <p className="text-sm text-ink-500">No payments recorded yet.</p>}
           </div>

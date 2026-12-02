@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import { saveInvoiceAction, type FormState } from "@/lib/actions/invoices";
 import { checkInstallmentTotal } from "@/lib/validation/invoice";
@@ -77,7 +78,7 @@ export default function InvoiceForm({
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form onSubmit={keepOnSubmit(formAction)} className="space-y-6">
       <input type="hidden" name="bookingId" value={bookingId} />
       <input type="hidden" name="installments" value={JSON.stringify(rows)} />
 

@@ -77,6 +77,7 @@ export default async function CustomPackageFormPage({
   editLeadId,
   tripOfId,
   tripMode,
+  basePath,
 }: {
   isNew?: boolean;
   customPackageId?: string;
@@ -90,6 +91,8 @@ export default async function CustomPackageFormPage({
   // "copy" starts from its contents, anything else from the customer alone.
   tripOfId?: string;
   tripMode?: string;
+  // The panel this form was opened in; defaults to the one the role opens.
+  basePath?: "/super-admin";
 }) {
   const sourceLeadId = editLeadId ?? leadId;
   const [suggestions, inclusions, roomCategories, hotelCategories, gstPercent, lead] = await Promise.all([
@@ -120,7 +123,7 @@ export default async function CustomPackageFormPage({
   // room for another.
   const tripSource = tripOfId && isNew ? await loadQuotation(tripOfId) : null;
   if (tripOfId && isNew && !tripSource) notFound();
-  const tripBase = session?.role === "ADMIN" ? "/admin" : "/staff";
+  const tripBase = basePath ?? (session?.role === "ADMIN" ? "/admin" : "/staff");
   if (tripSource) {
     if (!canEditCustomPackage(session, tripSource.createdById)) {
       redirect(`${tripBase}/custom-packages/${tripSource.id}`);
@@ -145,7 +148,7 @@ export default async function CustomPackageFormPage({
   }
   // Someone else's quotation is view-only: send them back to its detail page.
   if (quotation && !canEditCustomPackage(session, quotation.createdById)) {
-    redirect(`${session?.role === "ADMIN" ? "/admin" : "/staff"}/custom-packages/${quotation.id}`);
+    redirect(`${tripBase}/custom-packages/${quotation.id}`);
   }
 
   // A new quotation starts from the standard PDF sections (passed separately,

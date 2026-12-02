@@ -26,6 +26,9 @@ export default function LogCallForm({ leadId, minDate, today }: { leadId: string
   const [minutes, setMinutes] = useState("");
   const [seconds, setSeconds] = useState("");
   const [note, setNote] = useState("");
+  const [leadStatus, setLeadStatus] = useState("");
+  const [followDate, setFollowDate] = useState("");
+  const [followTime, setFollowTime] = useState("");
   const [earlier, setEarlier] = useState(false);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("");
@@ -39,6 +42,9 @@ export default function LogCallForm({ leadId, minDate, today }: { leadId: string
     setMinutes("");
     setSeconds("");
     setNote("");
+    setLeadStatus("");
+    setFollowDate("");
+    setFollowTime("");
     setEarlier(false);
     setDate(today);
     setTime("");
@@ -68,6 +74,9 @@ export default function LogCallForm({ leadId, minDate, today }: { leadId: string
         data.set("time", time);
       }
       data.set("note", note);
+      data.set("leadStatus", leadStatus);
+      data.set("followDate", followDate);
+      data.set("followTime", followTime);
       const result = await logCallAction(leadId, undefined, data);
       if (result && "success" in result) {
         reset();
@@ -166,6 +175,31 @@ export default function LogCallForm({ leadId, minDate, today }: { leadId: string
           Note
         </label>
         <input id="call-note" type="text" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={fieldClass} placeholder="What was said (optional)" />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label htmlFor="call-status" className={labelClass}>
+            Lead status now
+          </label>
+          <select id="call-status" value={leadStatus} onChange={(e) => setLeadStatus(e.target.value)} className={fieldClass}>
+            <option value="">No change</option>
+            <option value="CONTACTED">Contacted</option>
+            <option value="QUOTED">Quoted</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="call-follow-date" className={labelClass}>
+            Call again on
+          </label>
+          <input id="call-follow-date" type="date" min={today} value={followDate} onChange={(e) => setFollowDate(e.target.value)} className={fieldClass} />
+        </div>
+        <div>
+          <label htmlFor="call-follow-time" className={labelClass}>
+            At
+          </label>
+          <input id="call-follow-time" type="time" value={followTime} onChange={(e) => setFollowTime(e.target.value)} className={fieldClass} />
+        </div>
       </div>
 
       <div>

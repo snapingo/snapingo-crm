@@ -72,13 +72,15 @@ export const navModules: NavModule[] = [
 
   // Super Admin portal
   { id: "sa-portals", label: "Portals & Modules", icon: "layers", path: "/portals" },
-  { id: "sa-staff", label: "Staff Accounts", icon: "users", path: "", absolutePath: "/admin/team" },
+  { id: "sa-staff", label: "Staff Accounts", icon: "users", path: "/team" },
+  { id: "sa-daily", label: "Daily Team Report", icon: "activity", path: "/daily-report" },
+  { id: "sa-payment-approvals", label: "Payment Approvals", icon: "check-circle", path: "/payment-approvals", badge: "paymentsPending" },
   { id: "sa-reports", label: "Reports", icon: "bar-chart-big", path: "/reports" },
   { id: "sa-payroll", label: "Payroll", icon: "wallet", path: "/payroll" },
   { id: "sa-audit", label: "Audit Log", icon: "scroll-text", path: "/audit" },
   { id: "sa-attendance", label: "Team Attendance", icon: "user-check", path: "/attendance", badge: "approvalsPending" },
   { id: "sa-holidays", label: "Holidays", icon: "calendar-off", path: "/holidays" },
-  { id: "sa-access", label: "Role Permissions", icon: "shield-check", path: "", absolutePath: "/admin/permissions" },
+  { id: "sa-access", label: "Role Permissions", icon: "shield-check", path: "/permissions" },
 ];
 
 export const portals: Portal[] = [
@@ -199,12 +201,12 @@ export const portals: Portal[] = [
       {
         id: "bookings",
         heading: "Bookings & Trips",
-        moduleIds: ["bookings", "invoices", "payments", "trips-ongoing", "trips-upcoming", "trips", "custom-packages"],
+        moduleIds: ["bookings", "sa-payment-approvals", "invoices", "payments", "trips-ongoing", "trips-upcoming", "trips", "custom-packages"],
       },
       {
         id: "team",
         heading: "Team",
-        moduleIds: ["sa-attendance", "sa-holidays", "performance", "sa-staff", "sa-access"],
+        moduleIds: ["sa-daily", "sa-attendance", "sa-holidays", "performance", "sa-staff", "sa-access"],
       },
       {
         id: "money",

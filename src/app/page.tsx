@@ -1,3 +1,4 @@
+import { homePanel } from "@/lib/panel";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -41,7 +42,7 @@ const passes: {
 
 export default async function Home() {
   const session = await getSession();
-  if (session) redirect(session.role === "ADMIN" ? "/admin" : "/staff");
+  if (session) redirect(homePanel(session));
 
   return (
     <main className="grid min-h-screen bg-ink-50 lg:grid-cols-[1.15fr_1fr]">

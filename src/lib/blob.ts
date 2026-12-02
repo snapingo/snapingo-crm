@@ -251,3 +251,25 @@ function isBlobUrl(value: string): boolean {
     return false;
   }
 }
+
+// A Server Action's body is capped (next.config.ts, and 4.5 MB on Vercel).
+const MAX_PROOF_BYTES = 3 * 1024 * 1024;
+
+/** A payment screenshot or receipt: a photo or a PDF, kept in the private store. */
+export async function uploadPaymentProof(file: File): Promise<UploadResult | UploadFailure> {
+  if (!isPrivateBlobConfigured()) return { error: "File uploads aren't set up yet." };
+  if (file.size === 0) return { error: "That file is empty." };
+  if (file.size > MAX_PROOF_BYTES) return { error: "The photo must be 3 MB or smaller. Take a screenshot of it and upload that." };
+
+  const buffer = new Uint8Array(await file.arrayBuffer());
+  const contentType = sniffImageType(buffer) ?? (sniffDocumentType(buffer, file.type) === "application/pdf" ? "application/pdf" : null);
+  if (!contentType) return { error: "Upload a photo (JPG, PNG, WebP) or a PDF of the payment." };
+
+  const blob = await put(`payment-proofs/${safeBaseName(file.name)}.${extensionFor(contentType)}`, Buffer.from(buffer), {
+    access: "private",
+    addRandomSuffix: true,
+    contentType,
+    token: privateToken(),
+  });
+  return { url: blob.url, pathname: blob.pathname, contentType, size: file.size };
+}

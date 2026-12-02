@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import { Mail, Send } from "lucide-react";
 import type { FormState } from "@/lib/actions/email";
@@ -72,7 +73,7 @@ export default function SendEmailPanel({
       )}
 
       {open && (
-        <form action={formAction} className="mt-4 space-y-3">
+        <form onSubmit={keepOnSubmit(formAction)} className="mt-4 space-y-3">
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-ink-900" htmlFor="to">
               To

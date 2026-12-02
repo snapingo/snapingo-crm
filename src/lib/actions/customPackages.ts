@@ -1,12 +1,12 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSession, requireStaffFeature } from "@/lib/dal";
 import { canAccessLead } from "@/lib/leads";
 import { canEditCustomPackage, canEditCustomPackageById } from "@/lib/customPackageAccess";
 import { MAX_PACKAGES_PER_TRIP, canAddPackage, nextPackageNumber } from "@/lib/tripPackages";
-import type { SessionPayload } from "@/lib/session";
 import { customPackageSchema } from "@/lib/validation/customPackage";
 import { withNewTripId } from "@/lib/tripIdServer";
 import { getGstPercent } from "@/lib/settings";
@@ -19,9 +19,6 @@ import { audit } from "@/lib/audit";
 // it can't know if the action navigates away on its own.
 export type FormState = { error: string } | { savedPath: string } | undefined;
 
-function basePathFor(session: SessionPayload): string {
-  return session.role === "ADMIN" ? "/admin" : "/staff";
-}
 
 function parse(formData: FormData) {
   return {
@@ -242,7 +239,7 @@ export async function saveCustomPackageAction(
   }
 
   await audit(session, { action: "quotation.save", entity: "quotation", entityId: saved.id, summary: `Saved a quotation${leadId ? " for a lead" : ""}` });
-  const basePath = basePathFor(session);
+  const basePath = await currentPanel(session);
   revalidatePath(`${basePath}/custom-packages`);
   revalidatePath(`${basePath}/custom-packages/${saved.id}`);
   if (leadId) {
@@ -272,7 +269,7 @@ export async function deleteCustomPackageAction(id: string): Promise<void> {
     data: { deletedAt: new Date(), deletedById: session.userId },
   });
   await audit(session, { action: "quotation.delete", entity: "quotation", entityId: id, summary: "Archived a quotation" });
-  revalidatePath(`${basePathFor(session)}/custom-packages`);
+  revalidatePath(`${await currentPanel(session)}/custom-packages`);
 }
 
 /** Brings an archived ("deleted") quotation back. Admin only. */

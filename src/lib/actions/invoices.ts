@@ -1,10 +1,10 @@
 "use server";
 
+import { currentPanel } from "@/lib/panelServer";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaffFeature } from "@/lib/dal";
-import type { SessionPayload } from "@/lib/session";
 import {
   checkInstallmentTotal,
   findInstallmentIssue,
@@ -14,9 +14,6 @@ import { audit } from "@/lib/audit";
 
 export type FormState = { error: string } | undefined;
 
-function basePathFor(session: SessionPayload): string {
-  return session.role === "ADMIN" ? "/admin" : "/staff";
-}
 
 /**
  * Builds the invoice number from the booking's Trip ID so the two documents a
@@ -85,7 +82,7 @@ export async function saveInvoiceAction(
   });
 
   await audit(session, { action: "invoice.save", entity: "booking", entityId: bookingId, summary: `Saved the invoice for booking ${booking.tripId ?? bookingId}` });
-  const basePath = basePathFor(session);
+  const basePath = await currentPanel(session);
   revalidatePath(`${basePath}/invoices`);
   revalidatePath(`${basePath}/bookings/${bookingId}`);
   redirect(`${basePath}/bookings/${bookingId}/invoice`);

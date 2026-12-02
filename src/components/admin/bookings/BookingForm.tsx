@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import type { FormState } from "@/lib/actions/bookings";
 import SuggestInput from "@/components/admin/SuggestInput";
@@ -39,7 +40,7 @@ export default function BookingForm({
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
-    <form action={formAction} className="mt-6 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm">
       {defaults?.leadId && <input type="hidden" name="leadId" value={defaults.leadId} />}
       {defaults?.customPackageId && (
         <input type="hidden" name="customPackageId" value={defaults.customPackageId} />

@@ -1,6 +1,1 @@
-import { redirect } from "next/navigation";
-
-export default async function SuperAdminEditInvoicePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  redirect(`/admin/bookings/${id}/invoice/edit`);
-}
+export { default } from "@/app/admin/(panel)/bookings/[id]/invoice/edit/page";

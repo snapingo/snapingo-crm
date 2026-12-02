@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Pencil, X } from "lucide-react";
@@ -171,7 +172,7 @@ export default function LeadEditForm({
   }
 
   return (
-    <form action={formAction}>
+    <form onSubmit={keepOnSubmit(formAction)}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-heading text-base font-bold text-ink-900">Edit details</h2>
         <button

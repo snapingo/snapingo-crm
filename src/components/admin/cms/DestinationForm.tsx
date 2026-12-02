@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState, useState } from "react";
 import { saveDestinationAction, type FormState } from "@/lib/actions/cms";
 import ImageUrlField from "@/components/admin/cms/ImageUrlField";
@@ -60,7 +61,7 @@ export default function DestinationForm({ isNew, defaults }: { isNew: boolean; d
   };
 
   return (
-    <form action={formAction} className="mt-6 w-full space-y-6">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 w-full space-y-6">
       <FormSection title="Basic details">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <div>

@@ -13,6 +13,7 @@ import {
   statusLabels,
   statusStyles,
 } from "@/components/admin/leads/statusStyles";
+import LeadDeals from "@/components/admin/payments/LeadDeals";
 import LeadStatusSelect from "@/components/admin/leads/LeadStatusSelect";
 import LeadAssignSelect from "@/components/admin/leads/LeadAssignSelect";
 import { jobRoleLabels } from "@/lib/permissions";
@@ -231,6 +232,7 @@ export default async function LeadDetailView({ basePath, leadId }: { basePath: s
 
       <FollowUpPanel leadId={lead.id} />
       <CallsPanel leadId={lead.id} />
+      <LeadDeals leadId={lead.id} panelPath={panelPath} />
 
       {/* Details and notes share one card, side by side, split by a divider
           (stacked on narrow screens). */}

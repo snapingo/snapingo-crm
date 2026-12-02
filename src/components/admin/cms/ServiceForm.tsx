@@ -1,5 +1,6 @@
 "use client";
 
+import { keepOnSubmit } from "@/lib/useKeptForm";
 import { useActionState } from "react";
 import { saveServiceAction, type FormState } from "@/lib/actions/cms";
 import ImageUrlField from "@/components/admin/cms/ImageUrlField";
@@ -33,7 +34,7 @@ export default function ServiceForm({ defaults }: { defaults: ServiceDefaults })
   );
 
   return (
-    <form action={formAction} className="mt-6 w-full space-y-6">
+    <form onSubmit={keepOnSubmit(formAction)} className="mt-6 w-full space-y-6">
       <input type="hidden" name="slug" value={defaults.slug} />
 
       <FormSection title="Basic details">

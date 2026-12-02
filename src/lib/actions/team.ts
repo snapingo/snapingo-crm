@@ -46,6 +46,7 @@ export async function createStaffAction(_prevState: FormState, formData: FormDat
 
   await audit(session, { action: "staff.create", entity: "staff", entityId: created.id, summary: `Created the ${parsed.data.role === "ADMIN" ? "admin" : "staff"} account for ${parsed.data.name} (${parsed.data.email})` });
   revalidatePath("/admin/team");
+  revalidatePath("/super-admin/team");
   return undefined;
 }
 
@@ -66,6 +67,7 @@ export async function updateStaffJobRoleAction(id: string, jobRole: (typeof jobR
   await db.staffUser.update({ where: { id }, data: { jobRole } });
   await audit(session, { action: "staff.job_role", entity: "staff", entityId: id, summary: `Changed ${target.name}'s job role from ${target.jobRole ?? "none"} to ${jobRole}` });
   revalidatePath("/admin/team");
+  revalidatePath("/super-admin/team");
 }
 
 export async function toggleStaffActiveAction(id: string, isActive: boolean): Promise<void> {
@@ -74,6 +76,7 @@ export async function toggleStaffActiveAction(id: string, isActive: boolean): Pr
   const person = await db.staffUser.update({ where: { id }, data: { isActive }, select: { name: true } });
   await audit(session, { action: isActive ? "staff.activate" : "staff.deactivate", entity: "staff", entityId: id, summary: `${isActive ? "Re-activated" : "Deactivated"} the account of ${person.name}` });
   revalidatePath("/admin/team");
+  revalidatePath("/super-admin/team");
 }
 
 const resetPasswordSchema = z.object({
@@ -89,4 +92,5 @@ export async function resetStaffPasswordAction(formData: FormData): Promise<Form
   const person = await db.staffUser.update({ where: { id: parsed.data.userId }, data: { passwordHash }, select: { name: true } });
   await audit(session, { action: "staff.password_reset", entity: "staff", entityId: parsed.data.userId, summary: `Set a new password for ${person.name}` });
   revalidatePath("/admin/team");
+  revalidatePath("/super-admin/team");
 }

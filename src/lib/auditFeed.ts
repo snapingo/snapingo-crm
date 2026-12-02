@@ -84,7 +84,7 @@ export async function loadFeed(input: { kind: FeedKind; personId?: string; from:
       kind: "leads" as const,
       person: "",
       text: `${a.message} (${leadName(a.lead)})`,
-      href: `/admin/leads/${a.lead.id}`,
+      href: `/super-admin/leads/${a.lead.id}`,
     })),
     ...notes.map((n) => ({
       id: `n${n.id}`,
@@ -92,7 +92,7 @@ export async function loadFeed(input: { kind: FeedKind; personId?: string; from:
       kind: "notes" as const,
       person: n.author.name,
       text: `Wrote a note on ${leadName(n.lead)}: ${n.body.length > 140 ? `${n.body.slice(0, 140)}…` : n.body}`,
-      href: `/admin/leads/${n.lead.id}`,
+      href: `/super-admin/leads/${n.lead.id}`,
     })),
     ...calls.map((c) => ({
       id: `c${c.id}`,
@@ -100,7 +100,7 @@ export async function loadFeed(input: { kind: FeedKind; personId?: string; from:
       kind: "calls" as const,
       person: c.user.name,
       text: `${c.direction === "OUTGOING" ? "Called" : "Took a call from"} ${c.lead ? leadName(c.lead) : c.counterparty}: ${outcomeLabels[c.outcome]}${c.durationSec ? `, ${formatTalkTime(c.durationSec)}` : ""}`,
-      href: c.lead ? `/admin/leads/${c.lead.id}` : undefined,
+      href: c.lead ? `/super-admin/leads/${c.lead.id}` : undefined,
     })),
     ...checkIns.map((a) => ({
       id: `k${a.id}`,
