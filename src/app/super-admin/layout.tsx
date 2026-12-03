@@ -9,6 +9,8 @@ import { countApprovalsPending } from "@/lib/attendanceData";
 import { countProofsPending } from "@/lib/paymentProofs";
 import { countFollowUpsDue } from "@/lib/followUpQueries";
 import { db } from "@/lib/db";
+import { attendancePrompt } from "@/lib/attendancePrompt";
+import { idleSettings } from "@/lib/idleSettings";
 
 export const metadata: Metadata = {
   title: "Super Admin | Snapingo",
@@ -29,10 +31,15 @@ export default async function SuperAdminLayout({ children }: { children: ReactNo
     countProofsPending(),
   ]);
 
+  const prompt = await attendancePrompt(session.userId);
+  const idle = await idleSettings(session.userId);
+
   return (
     <PanelShell
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
+      idle={idle}
+      attendance={{ prompt, href: "/admin/attendance" }}
       rootHref={portal.basePath}
       sections={buildNav(portal, { badges: { approvalsPending, newLeads, followUpsDue, paymentsPending } })}
       switcher={switcherLinks("super-admin", { role: "ADMIN", superAdmin: session.superAdmin })}

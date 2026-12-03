@@ -22,7 +22,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
       portal="STAFF"
       title="Staff Portal"
       subtitle="Sign in to the Snapingo staff panel."
-      notice={reset === "1" ? "Password changed. Sign in with your new password." : idle === "1" ? "You were signed out because there was no activity for a while, and your day was checked out. Sign in and check in again to continue." : undefined}
+      notice={reset === "1" ? "Password changed. Sign in with your new password." : idle === "break" ? "You were signed out because your break time for today reached its limit, and your day was checked out. Sign in again to continue." : idle === "1" ? "You were signed out because there was no activity for a while, and your day was checked out. Sign in again to continue." : undefined}
       defaultEmail={email && email.length <= 254 ? email : undefined}
       needsLocation={needsLocation}
     />

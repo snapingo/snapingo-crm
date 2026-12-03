@@ -27,11 +27,14 @@ describe("usedByType and overAllowance", () => {
 
 describe("netWorkedMinutes", () => {
   it("takes closed break time off the time present", () => {
-    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: at("19:00"), breakMinutes: 60 }, at("20:00"))).toBe(480);
+    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: at("19:00"), breakMinutes: 60, awayMinutes: 0 }, at("20:00"))).toBe(480);
   });
   it("uses now while still checked in, and never goes below zero", () => {
-    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: null, breakMinutes: 0 }, at("11:30"))).toBe(90);
-    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: at("10:30"), breakMinutes: 60 }, at("12:00"))).toBe(0);
+    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: null, breakMinutes: 0, awayMinutes: 0 }, at("11:30"))).toBe(90);
+    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: at("10:30"), breakMinutes: 60, awayMinutes: 0 }, at("12:00"))).toBe(0);
+  });
+  it("does not count time away between a check-out and coming back", () => {
+    expect(netWorkedMinutes({ checkInAt: at("10:00"), checkOutAt: at("19:00"), breakMinutes: 0, awayMinutes: 120 }, at("20:00"))).toBe(420);
   });
   it("counts whole minutes", () => {
     expect(minutesBetween(at("10:00"), new Date(at("10:00").getTime() + 119_000))).toBe(1);

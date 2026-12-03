@@ -153,6 +153,17 @@ export function dayStatus(input: {
   return date < today ? "absent" : "upcoming";
 }
 
+/**
+ * What opening the CRM should do about today's attendance. No record yet: check in.
+ * Checked out and then signed in again: reopen the day. Checked out and still on the
+ * same sign-in: leave it, or pressing "Check out" would be undone straight away.
+ */
+export function autoCheckInPlan(day: { checkOutAt: Date | null } | null, signedInAt: Date | null): "create" | "reopen" | "none" {
+  if (!day) return "create";
+  if (!day.checkOutAt || !signedInAt) return "none";
+  return signedInAt > day.checkOutAt ? "reopen" : "none";
+}
+
 // ---------------------------------------------------------------- holidays file
 
 export interface HolidayRow {

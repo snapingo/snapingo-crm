@@ -1,3 +1,4 @@
+import { autoCheckInPlan } from "./attendanceRules";
 import { describe, expect, it } from "vitest";
 import {
   checkOffice,
@@ -114,5 +115,19 @@ describe("loginGate", () => {
   });
   it("does not lock everyone out when the office position is not saved", () => {
     expect(loginGate({ ...base, officeConfigured: false })).toBe("allow");
+  });
+});
+
+describe("autoCheckInPlan", () => {
+  const out = new Date("2026-12-04T08:00:00Z");
+  it("checks in when there is no record yet", () => {
+    expect(autoCheckInPlan(null, out)).toBe("create");
+  });
+  it("does not undo a check-out made during the same sign-in", () => {
+    expect(autoCheckInPlan({ checkOutAt: out }, new Date("2026-12-04T05:00:00Z"))).toBe("none");
+    expect(autoCheckInPlan({ checkOutAt: null }, out)).toBe("none");
+  });
+  it("reopens the day after signing in again", () => {
+    expect(autoCheckInPlan({ checkOutAt: out }, new Date("2026-12-04T09:00:00Z"))).toBe("reopen");
   });
 });

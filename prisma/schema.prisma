@@ -1056,6 +1056,8 @@ model AttendanceSetting {
   halfDayBelowHours    Float    @default(4)
   // 0 = Sunday ... 6 = Saturday
   weeklyOffDays        Int[]    @default([0])
+  // Total break minutes a day; reaching it ends the break and signs the person out.
+  breakHardLimitMinutes Int     @default(100)
   officeName           String   @default("Snapingo office")
   officeAddress        String   @default("NX One, Techzone 4, Tower 4, Office 710")
   // Set from "Use my current location" while standing in the office.
@@ -1096,6 +1098,12 @@ model Attendance {
   ip           String?
   // Closed break time today, taken off the worked hours.
   breakMinutes Int              @default(0)
+  // Time between a check-out and checking in again the same day. Not worked time.
+  awayMinutes  Int              @default(0)
+  // Why the day was last closed: manual, idle or break_limit.
+  checkOutReason String?
+  // Set once a day when a break first goes over its allowance.
+  breakWarnedAt DateTime?
   // The last time the person's browser reported activity (used to check out people who closed the tab).
   lastSeenAt   DateTime?
   breaks       BreakLog[]

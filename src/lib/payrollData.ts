@@ -28,7 +28,7 @@ export async function figuresFor(
     leaveForYear(month.slice(0, 4), profiles.map((p) => p.userId)),
     db.attendance.findMany({
       where: { userId: { in: profiles.map((p) => p.userId) }, workDate: { gte: asDate(from), lte: asDate(to) } },
-      select: { userId: true, workDate: true, lateMinutes: true, checkInAt: true, checkOutAt: true, breakMinutes: true },
+      select: { userId: true, workDate: true, lateMinutes: true, checkInAt: true, checkOutAt: true, breakMinutes: true, awayMinutes: true },
     }),
   ]);
   const now = new Date();

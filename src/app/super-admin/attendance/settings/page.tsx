@@ -31,6 +31,7 @@ export default async function AttendanceSettingsPage() {
             maxAccuracyM: s.maxAccuracyM,
             annualLeaveDays: s.annualLeaveDays,
             idleTimeoutMinutes: s.idleTimeoutMinutes,
+            breakHardLimitMinutes: s.breakHardLimitMinutes,
             trackingStartsOn: s.trackingStartsOn ?? "",
             officeLat: s.officeLat,
             officeLng: s.officeLng,

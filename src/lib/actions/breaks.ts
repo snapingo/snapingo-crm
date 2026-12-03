@@ -27,6 +27,11 @@ export async function startBreakAction(breakTypeId: string): Promise<FormState> 
   const session = await requireSession(["ADMIN", "STAFF"]);
   const day = await openDay(session.userId);
   if (!day) return { error: "Check in first." };
+  const { breakHardLimitMinutes } = await getAttendanceSettings();
+  const taken = await db.breakLog.findMany({ where: { attendanceId: day.id, endedAt: { not: null } }, select: { startedAt: true, endedAt: true } });
+  if (taken.reduce((n, b) => n + minutesBetween(b.startedAt, b.endedAt!), 0) >= breakHardLimitMinutes) {
+    return { error: `You have used all ${breakHardLimitMinutes} minutes of break time for today.` };
+  }
   const type = await db.breakType.findFirst({ where: { id: breakTypeId, isActive: true }, select: { name: true } });
   if (!type) return { error: "That kind of break is not available." };
   if (await db.breakLog.findFirst({ where: { attendanceId: day.id, endedAt: null }, select: { id: true } })) {
@@ -56,6 +61,11 @@ export async function endBreakAction(): Promise<FormState> {
   const used = usedToday.reduce((n, b) => n + minutesBetween(b.startedAt, b.endedAt!), 0);
   refresh();
   const over = used - running.breakType.allowedMinutes;
+  if (over > 0) {
+    // Recorded once a day, for the Super Admin's audit log.
+    const first = await db.attendance.updateMany({ where: { id: day.id, breakWarnedAt: null }, data: { breakWarnedAt: endedAt } });
+    if (first.count > 0) await audit(session, { action: "attendance.break_over", entity: "staff", entityId: session.userId, summary: `Went over the ${running.breakType.name} break: ${used} of ${running.breakType.allowedMinutes} minutes` });
+  }
   return { success: over > 0 ? `Break ended. You have used ${used} of ${running.breakType.allowedMinutes} minutes of ${running.breakType.name}, ${over} over.` : `Break ended. ${used} of ${running.breakType.allowedMinutes} minutes of ${running.breakType.name} used.` };
 }
 
@@ -78,9 +88,9 @@ export async function idleSignOutAction(lastActivityIso: string): Promise<void> 
 
   const day = await openDay(session.userId);
   if (day) {
-    await closeAttendance(day.id, idleCheckOutAt(lastActivity, day.checkInAt, new Date()));
+    await closeAttendance(day.id, idleCheckOutAt(lastActivity, day.checkInAt, new Date()), "idle");
     await audit(session, { action: "attendance.idle_signout", entity: "staff", entityId: session.userId, summary: `Signed out and checked out after ${settings.idleTimeoutMinutes} minutes without activity` });
   }
   await deleteSession();
-  redirect("/staff/login?idle=1");
+  redirect(`/${session.role === "ADMIN" ? "admin" : "staff"}/login?idle=1`);
 }

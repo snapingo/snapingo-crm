@@ -106,4 +106,16 @@ export async function getSessionPayload(): Promise<SessionPayload | null> {
   return decrypt(cookieStore.get(SESSION_COOKIE)?.value);
 }
 
+/** When the current sign-in happened (to the second), or null without a valid session. */
+export async function getSignedInAt(): Promise<Date | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, encodedKey, { algorithms: ["HS256"] });
+    return typeof payload.iat === "number" ? new Date(payload.iat * 1000) : null;
+  } catch {
+    return null;
+  }
+}
+
 export { SESSION_COOKIE };

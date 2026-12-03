@@ -65,7 +65,7 @@ export default function BreakSettings({ types }: { types: BreakTypeRow[] }) {
     <section className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
       <h2 className="font-heading text-base font-bold text-ink-900">Breaks</h2>
       <p className="mt-1 text-sm text-ink-500">
-        Break time is taken off a person&apos;s worked hours. Going over a break&apos;s allowance is shown on the team page; it is never blocked.
+        Break time is taken off a person&apos;s worked hours. Going over a break&apos;s allowance is shown on the team page and noted in the audit log. Reaching the day&apos;s break limit (set above) signs the person out.
       </p>
       <div className="mt-4 space-y-3">
         {types.map((t) => (

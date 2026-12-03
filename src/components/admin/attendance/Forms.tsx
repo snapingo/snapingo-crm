@@ -130,6 +130,7 @@ export interface SettingsValues {
   maxAccuracyM: number;
   annualLeaveDays: number;
   idleTimeoutMinutes: number;
+  breakHardLimitMinutes: number;
   trackingStartsOn: string;
   officeLat: number | null;
   officeLng: number | null;
@@ -169,6 +170,10 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
           <label className="text-sm">
             <span className="font-medium text-ink-700">Sign staff out after idle (minutes, 0 = never)</span>
             <input type="number" name="idleTimeoutMinutes" min={0} max={240} defaultValue={values.idleTimeoutMinutes} className={input} />
+          </label>
+          <label className="text-sm">
+            <span className="font-medium text-ink-700">Break limit a day (minutes, all breaks together)</span>
+            <input type="number" name="breakHardLimitMinutes" min={10} max={480} required defaultValue={values.breakHardLimitMinutes} className={input} />
           </label>
           <label className="text-sm">
             <span className="font-medium text-ink-700">Attendance counts from (date)</span>

@@ -8,14 +8,12 @@ import { approvalRequestEmail } from "@/lib/emailTemplates";
 import { appUrl } from "@/lib/appUrl";
 import { asDate, expireStaleRemoteRequests, getAttendanceSettings, holidaySet } from "@/lib/attendanceData";
 import {
-  checkOffice,
   countLeaveDays,
   istDate,
   isRealDate,
-  lateMinutes,
-  officeProblemText,
   parseHolidayGrid,
   clockMinutes,
+  autoCheckInPlan,
 } from "@/lib/attendanceRules";
 import { readGrid, ImportFileError } from "@/lib/leadImportFile";
 import type { FormState } from "@/lib/actions/admin-leads";
@@ -25,6 +23,8 @@ import { reportError } from "@/lib/logger";
 import { leaveForYear, pendingLeaveDays } from "@/lib/leaveData";
 import { daysBeyondBalance, formatDays } from "@/lib/leaveBalance";
 import { closeAttendance } from "@/lib/attendanceClose";
+import { checkIn, recordCheckInFailure, todaysAttendance } from "@/lib/attendanceCheckIn";
+import { getSignedInAt } from "@/lib/session";
 
 // Anyone signed in can mark their own attendance; deciding on requests and
 // changing the office or shift is for Super Admins only (requireSuperAdmin
@@ -55,80 +55,45 @@ function readingFrom(fd: FormData) {
 
 // ------------------------------------------------------------------ own day
 
-/**
- * Checks the person in for today. At the office (inside the radius, with a
- * clear enough GPS reading) it is an office check-in. Anywhere else it needs
- * an approved work-from-home request for today. A Super Admin checks in with a
- * button from anywhere. Pressing it again after signing out reopens the day
- * without changing the arrival time or the late minutes.
- */
+/** The Check in button. The rules live in attendanceCheckIn.ts. */
 export async function checkInAction(formData: FormData): Promise<FormState> {
   const session = await requireSession(["ADMIN", "STAFF"]);
-  const now = new Date();
-  const today = istDate(now);
-  const user = await db.staffUser.findUnique({ where: { id: session.userId }, select: { isSuperAdmin: true, isActive: true } });
-  if (!user?.isActive) return { error: "Your account is not active." };
-
-  const existing = await db.attendance.findUnique({ where: { userId_workDate: { userId: session.userId, workDate: asDate(today) } } });
-  if (existing && !existing.checkOutAt) return { error: "You are already checked in today." };
-  if (existing) {
-    await db.attendance.update({ where: { id: existing.id }, data: { checkOutAt: null, lastSeenAt: now } });
-    refresh();
-    return { success: "Welcome back. Your day is open again." };
-  }
-
-  const settings = await getAttendanceSettings();
-  const reading = readingFrom(formData);
-  let method: "OFFICE_CHECK" | "REMOTE_APPROVED" | "SELF_CHECK_IN";
-  let distanceM: number | undefined;
-
-  if (user.isSuperAdmin) {
-    method = "SELF_CHECK_IN";
-  } else {
-    const office = { lat: settings.officeLat, lng: settings.officeLng, radiusM: settings.officeRadiusM, maxAccuracyM: settings.maxAccuracyM };
-    const result = checkOffice(office, reading);
-    if (result.ok) {
-      method = "OFFICE_CHECK";
-      distanceM = result.distanceM;
-    } else {
-      const approved = await db.remoteSigninRequest.findFirst({
-        where: { userId: session.userId, workDate: asDate(today), state: "APPROVED" },
-        select: { id: true },
-      });
-      if (!approved) return { error: officeProblemText(result, office) };
-      method = "REMOTE_APPROVED";
-      distanceM = result.distanceM;
-    }
-  }
-
-  try {
-    await db.attendance.create({
-      data: {
-        userId: session.userId,
-        workDate: asDate(today),
-        checkInAt: now,
-        method,
-        lateMinutes: lateMinutes(settings.shiftStart, settings.graceMinutes, now),
-        lat: reading?.lat,
-        lng: reading?.lng,
-        accuracyM: reading ? Math.round(reading.accuracy) : undefined,
-        distanceM,
-        lastSeenAt: now,
-      },
-    });
-  } catch {
-    // A second tab won the race; the day is already recorded.
-    return { error: "You are already checked in today." };
+  const result = await checkIn(session.userId, readingFrom(formData));
+  if (!result.ok) {
+    await recordCheckInFailure(session.userId, result.error);
+    return { error: result.error };
   }
   refresh();
-  return { success: method === "REMOTE_APPROVED" ? "Checked in (approved work from outside)." : "Checked in." };
+  return { success: result.message };
+}
+
+/**
+ * Run by the panel when it opens: marks attendance without a button press. Whether
+ * there is anything to do is decided here, not by the browser. `problem` is why the
+ * browser could not read a location, kept so the failure can be explained later.
+ */
+export async function autoCheckInAction(formData: FormData): Promise<FormState> {
+  const session = await requireSession(["ADMIN", "STAFF"]);
+  const [day, signedInAt] = await Promise.all([todaysAttendance(session.userId), getSignedInAt()]);
+  if (autoCheckInPlan(day, signedInAt) === "none") return undefined;
+
+  const reading = readingFrom(formData);
+  const result = await checkIn(session.userId, reading);
+  if (!result.ok) {
+    const problem = String(formData.get("problem") ?? "").trim().slice(0, 200);
+    const error = !reading && problem ? problem : result.error;
+    await recordCheckInFailure(session.userId, error);
+    return { error };
+  }
+  refresh();
+  return { success: result.message };
 }
 
 export async function checkOutAction(): Promise<FormState> {
   const session = await requireSession(["ADMIN", "STAFF"]);
   const today = istDate(new Date());
   const day = await db.attendance.findFirst({ where: { userId: session.userId, workDate: asDate(today), checkOutAt: null }, select: { id: true } });
-  if (!day || !(await closeAttendance(day.id, new Date()))) return { error: "You are not checked in." };
+  if (!day || !(await closeAttendance(day.id, new Date(), "manual"))) return { error: "You are not checked in." };
   refresh();
   return { success: "Checked out. See you tomorrow." };
 }
@@ -263,6 +228,7 @@ const settingsSchema = z.object({
   officeRadiusM: z.coerce.number().int().min(30).max(2000),
   maxAccuracyM: z.coerce.number().int().min(20).max(500),
   annualLeaveDays: z.coerce.number().int().min(0).max(60),
+  breakHardLimitMinutes: z.coerce.number().int().min(10).max(480),
   idleTimeoutMinutes: z.coerce.number().int().min(0).max(240),
   trackingStartsOn: z.string().trim().refine((v) => v === "" || isRealDate(v), "Start date must be a real date"),
 });

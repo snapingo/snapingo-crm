@@ -7,6 +7,8 @@ import PanelShell from "@/components/admin/PanelShell";
 import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
 import { getPortal, switcherLinks } from "@/lib/portals/registry";
+import { attendancePrompt } from "@/lib/attendancePrompt";
+import { idleSettings } from "@/lib/idleSettings";
 
 export const metadata: Metadata = {
   title: "Admin | Snapingo",
@@ -22,10 +24,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const followUpsDue = await countFollowUpsDue(session).catch(() => 0);
   const portal = getPortal("admin");
 
+  const prompt = await attendancePrompt(session.userId);
+  const idle = await idleSettings(session.userId);
+
   return (
     <PanelShell
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
+      idle={idle}
+      attendance={{ prompt, href: `${portal.basePath}/attendance` }}
       rootHref={portal.basePath}
       sections={buildNav(portal, { badges: { newLeads: newLeadCount, followUpsDue } })}
       switcher={switcherLinks("admin", { role: session.role as "ADMIN" | "STAFF", superAdmin: session.superAdmin })}

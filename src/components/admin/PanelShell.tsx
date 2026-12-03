@@ -12,6 +12,8 @@ import NotificationBell from "@/components/admin/NotificationBell";
 import { NotificationProvider } from "@/components/admin/NotificationCenter";
 import { UploadsProvider } from "@/components/admin/UploadsProvider";
 import IdleGuard from "@/components/admin/attendance/IdleGuard";
+import AutoCheckIn from "@/components/admin/attendance/AutoCheckIn";
+import type { AttendancePrompt } from "@/lib/attendancePrompt";
 
 export type PanelNavItem = {
   href: string;
@@ -36,6 +38,7 @@ export default function PanelShell({
   switcher = [],
   leadsBasePath: leadsBasePathOverride,
   idle,
+  attendance,
 }: {
   title: string;
   rootHref: string;
@@ -53,6 +56,8 @@ export default function PanelShell({
   leadsBasePath?: string;
   /** Sign the person out after this many idle minutes (omit for no idle sign-out). */
   idle?: { timeoutMinutes: number; breakExcusedUntilMs: number | null };
+  /** Present when this account marks attendance; `prompt` is null once today needs nothing. */
+  attendance?: { prompt: AttendancePrompt | null; href: string };
 }) {
   const leadsBasePath = leadsBasePathOverride ?? `${rootHref}/leads`;
 
@@ -153,6 +158,7 @@ export default function PanelShell({
                 band below the panel. */}
             <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:h-auto print:overflow-visible">
               <PanelBackButton />
+              {attendance && <AutoCheckIn prompt={attendance.prompt} attendanceHref={attendance.href} />}
               {children}
               {idle && idle.timeoutMinutes > 0 && <IdleGuard timeoutMinutes={idle.timeoutMinutes} breakExcusedUntilMs={idle.breakExcusedUntilMs} />}
             </main>

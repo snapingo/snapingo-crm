@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getSessionPayload, type SessionPayload } from "@/lib/session";
+import { getSessionPayload, getSignedInAt, type SessionPayload } from "@/lib/session";
+import { istDate } from "@/lib/attendanceRules";
 import { sessionStillValid } from "@/lib/sessionVersion";
 import type { StaffRole } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -20,10 +21,26 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
   // would stay signed in until the cookie expired.
   const account = await db.staffUser.findUnique({
     where: { id: payload.userId },
-    select: { isActive: true, role: true, passwordHash: true },
+    select: { isActive: true, role: true, passwordHash: true, isSuperAdmin: true },
   });
-  return sessionStillValid(payload, account) ? payload : null;
+  if (!sessionStillValid(payload, account)) return null;
+  if (account && !account.isSuperAdmin && (await signedOutByAttendance(payload.userId)) !== null) return null;
+  return payload;
 });
+
+// Checked out for being idle, or for reaching the break limit, also means signed
+// out: the sign-in made before that check-out stops working, and signing in again
+// reopens the day.
+async function signedOutByAttendance(userId: string): Promise<"idle" | "break_limit" | null> {
+  const day = await db.attendance.findUnique({
+    where: { userId_workDate: { userId, workDate: new Date(`${istDate(new Date())}T00:00:00Z`) } },
+    select: { checkOutAt: true, checkOutReason: true },
+  });
+  const reason = day?.checkOutReason;
+  if (!day?.checkOutAt || (reason !== "idle" && reason !== "break_limit")) return null;
+  const signedInAt = await getSignedInAt();
+  return signedInAt && signedInAt <= day.checkOutAt ? reason : null;
+}
 
 // The authoritative check for Server Actions (proxy.ts can't run for those).
 // For pages, proxy.ts's route-based redirect is what's actually guaranteed
@@ -31,12 +48,16 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
 // every admin/staff layout as defense in depth for the browser case.
 export async function requireSession(
   allowedRoles?: StaffRole[],
-  loginPath: "/admin/login" | "/staff/login" = "/admin/login"
+  loginPath?: "/admin/login" | "/staff/login"
 ): Promise<SessionPayload> {
   const session = await getSession();
 
   if (!session) {
-    redirect(loginPath);
+    const payload = await getSessionPayload();
+    const path = loginPath ?? (payload?.role === "STAFF" ? "/staff/login" : "/admin/login");
+    // Say why, when it was attendance that signed them out.
+    const why = payload ? await signedOutByAttendance(payload.userId) : null;
+    redirect(why === "idle" ? `${path}?idle=1` : why === "break_limit" ? `${path}?idle=break` : path);
   }
 
   if (allowedRoles && !allowedRoles.includes(session.role)) {

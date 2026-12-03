@@ -42,9 +42,9 @@ export function overAllowance(types: readonly BreakTypeInfo[], used: ReadonlyMap
     .filter((t) => t.over > 0);
 }
 
-/** Minutes at work: time present minus closed break time, never negative. */
-export function netWorkedMinutes(record: { checkInAt: Date; checkOutAt: Date | null; breakMinutes: number }, now: Date): number {
-  return Math.max(0, minutesBetween(record.checkInAt, record.checkOutAt ?? now) - record.breakMinutes);
+/** Minutes at work: time present minus closed breaks and time away between a check-out and coming back, never negative. */
+export function netWorkedMinutes(record: { checkInAt: Date; checkOutAt: Date | null; breakMinutes: number; awayMinutes: number }, now: Date): number {
+  return Math.max(0, minutesBetween(record.checkInAt, record.checkOutAt ?? now) - record.breakMinutes - record.awayMinutes);
 }
 
 export interface IdleInput {

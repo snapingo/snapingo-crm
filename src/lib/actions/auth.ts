@@ -10,9 +10,12 @@ import { createSession, deleteSession, getSessionPayload } from "@/lib/session";
 import { sessionVersion } from "@/lib/sessionVersion";
 import { checkRateLimit, clientIpFrom } from "@/lib/rateLimit";
 import { audit } from "@/lib/audit";
+import { reportError } from "@/lib/logger";
 import { getAttendanceSettings } from "@/lib/attendanceData";
 import { checkOffice, loginGate } from "@/lib/attendanceRules";
 import { askToWorkOutside, todaysRemoteState } from "@/lib/remoteRequests";
+import { closeAttendance } from "@/lib/attendanceClose";
+import { todaysAttendance } from "@/lib/attendanceCheckIn";
 
 // `pending` is not a failure: the person has asked a Super Admin to let them sign in from outside the office.
 export type LoginState = { error: string } | { pending: string } | undefined;
@@ -128,6 +131,15 @@ export async function loginAction(portal: StaffRole, _prevState: LoginState, for
 
 export async function logoutAction(): Promise<void> {
   const session = await getSessionPayload();
+  // Signing out is checking out. A failure here must not keep the person signed in.
+  if (session) {
+    try {
+      const day = await todaysAttendance(session.userId);
+      if (day && !day.checkOutAt) await closeAttendance(day.id, new Date(), "manual");
+    } catch (error) {
+      reportError("Check-out at sign-out failed", error);
+    }
+  }
   await deleteSession();
   redirect(session?.role === "ADMIN" ? "/admin/login" : "/staff/login");
 }
