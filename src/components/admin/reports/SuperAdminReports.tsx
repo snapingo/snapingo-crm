@@ -1,3 +1,4 @@
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/dal";
@@ -63,7 +64,7 @@ export default async function SuperAdminReports({ searchParams }: { searchParams
   const today = todayIst();
 
   const staff = await db.staffUser.findMany({
-    where: { isActive: true, isSuperAdmin: false },
+    where: { isActive: true, isSuperAdmin: false, id: { notIn: await nonEmployeeIds() } },
     select: { id: true, name: true, jobRole: true },
     orderBy: { name: "asc" },
   });

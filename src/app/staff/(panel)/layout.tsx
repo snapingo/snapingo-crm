@@ -11,6 +11,7 @@ import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
 import { getPortal, switcherLinks } from "@/lib/portals/registry";
 import { idleSettings } from "@/lib/idleSettings";
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import { attendancePrompt } from "@/lib/attendancePrompt";
 
 export const metadata: Metadata = {
@@ -42,6 +43,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
 
   const followUpsDue = can("leads") ? await countFollowUpsDue(session).catch(() => 0) : 0;
   const portal = getPortal("sales");
+  const hide = (await nonEmployeeIds().catch(() => [] as string[])).includes(user.id) ? ["attendance", "payslips"] : [];
 
   const idle = await idleSettings(user.id);
 
@@ -52,7 +54,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       uploadsEnabled={isBlobConfigured()}
       title={portal.title}
       rootHref={portal.basePath}
-      sections={buildNav(portal, { can, badges: { newLeads: newLeadCount, followUpsDue } })}
+      sections={buildNav(portal, { hide, can, badges: { newLeads: newLeadCount, followUpsDue } })}
       switcher={switcherLinks("sales", { role: session.role as "ADMIN" | "STAFF", superAdmin: session.superAdmin })}
       idle={idle}
       attendance={{ prompt, href: `${portal.basePath}/attendance` }}

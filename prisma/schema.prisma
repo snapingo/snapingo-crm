@@ -1058,6 +1058,8 @@ model AttendanceSetting {
   weeklyOffDays        Int[]    @default([0])
   // Total break minutes a day; reaching it ends the break and signs the person out.
   breakHardLimitMinutes Int     @default(100)
+  // Accounts that are not employees (senior people): no attendance or payroll, and not listed in team reports.
+  nonEmployeeIds       String[] @default([])
   officeName           String   @default("Snapingo office")
   officeAddress        String   @default("NX One, Techzone 4, Tower 4, Office 710")
   // Set from "Use my current location" while standing in the office.

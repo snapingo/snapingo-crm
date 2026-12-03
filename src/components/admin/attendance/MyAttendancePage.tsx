@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/dal";
-import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSettings, holidaySet, todayIst, ymd } from "@/lib/attendanceData";
+import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSettings, holidaySet, nonEmployeeIds, todayIst, ymd } from "@/lib/attendanceData";
 import { dayStatus, eachDay } from "@/lib/attendanceRules";
 import MyDayCard, { type MyDay } from "./MyDayCard";
 import { LeaveForm, WithdrawLeave } from "./Forms";
@@ -21,6 +21,9 @@ const leaveStateStyle = {
 /** One person's own attendance: today's check-in, this month day by day, and their leave. */
 export default async function MyAttendancePage({ basePath, searchParams }: { basePath: string; searchParams: Promise<{ m?: string }> }) {
   const [session, params] = await Promise.all([requireSession(["ADMIN", "STAFF"]), searchParams]);
+  if ((await nonEmployeeIds()).includes(session.userId)) {
+    return <p className="mx-auto max-w-4xl text-sm text-ink-500">Attendance is not kept for your account.</p>;
+  }
   const today = todayIst();
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.m ?? "") ? params.m! : today.slice(0, 7);
   const { from, to } = monthRange(month);

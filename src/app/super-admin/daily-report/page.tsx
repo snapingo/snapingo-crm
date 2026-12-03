@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/dal";
-import { todayIst, asDate } from "@/lib/attendanceData";
+import { todayIst, asDate, nonEmployeeIds } from "@/lib/attendanceData";
 import { formatTalkTime, outcomeLabels, summarizeCalls } from "@/lib/callLog";
 import { netWorkedMinutes } from "@/lib/breaks";
 import { jobRoleLabels } from "@/lib/permissions";
@@ -34,8 +34,9 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
   const now = new Date();
   const lead = { select: { id: true, name: true, phone: true } };
 
+  const exempt = await nonEmployeeIds();
   const [users, records, calls, notes, followUps, payments] = await Promise.all([
-    db.staffUser.findMany({ select: { id: true, name: true, role: true, jobRole: true, isSuperAdmin: true, isActive: true }, orderBy: { name: "asc" } }),
+    db.staffUser.findMany({ where: { id: { notIn: exempt } }, select: { id: true, name: true, role: true, jobRole: true, isSuperAdmin: true, isActive: true }, orderBy: { name: "asc" } }),
     db.attendance.findMany({ where: { workDate: asDate(day) }, include: { breaks: { include: { breakType: { select: { name: true } } } } } }),
     db.callLog.findMany({ where: { startedAt: when }, include: { lead } }),
     db.leadNote.findMany({ where: { createdAt: when }, include: { lead } }),

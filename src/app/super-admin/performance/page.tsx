@@ -1,8 +1,9 @@
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import { db } from "@/lib/db";
 
 export default async function SuperAdminPerformancePage() {
   const staff = await db.staffUser.findMany({
-    where: { isActive: true, isSuperAdmin: false },
+    where: { isActive: true, isSuperAdmin: false, id: { notIn: await nonEmployeeIds() } },
     orderBy: { name: "asc" },
     include: {
       assignedLeads: { select: { status: true } },

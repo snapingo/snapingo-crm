@@ -7,6 +7,7 @@ import PanelShell from "@/components/admin/PanelShell";
 import { isBlobConfigured } from "@/lib/blob";
 import { buildNav } from "@/lib/portals/buildNav";
 import { getPortal, switcherLinks } from "@/lib/portals/registry";
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import { attendancePrompt } from "@/lib/attendancePrompt";
 import { idleSettings } from "@/lib/idleSettings";
 
@@ -23,6 +24,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const newLeadCount = await db.lead.count({ where: { status: "NEW" } }).catch(() => 0);
   const followUpsDue = await countFollowUpsDue(session).catch(() => 0);
   const portal = getPortal("admin");
+  const hide = (await nonEmployeeIds().catch(() => [] as string[])).includes(session.userId) ? ["attendance", "payslips"] : [];
 
   const prompt = await attendancePrompt(session.userId);
   const idle = await idleSettings(session.userId);
@@ -34,7 +36,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       idle={idle}
       attendance={{ prompt, href: `${portal.basePath}/attendance` }}
       rootHref={portal.basePath}
-      sections={buildNav(portal, { badges: { newLeads: newLeadCount, followUpsDue } })}
+      sections={buildNav(portal, { hide, badges: { newLeads: newLeadCount, followUpsDue } })}
       switcher={switcherLinks("admin", { role: session.role as "ADMIN" | "STAFF", superAdmin: session.superAdmin })}
     >
       {children}

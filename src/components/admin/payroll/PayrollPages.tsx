@@ -1,3 +1,4 @@
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -21,7 +22,7 @@ export async function PayrollHome() {
   await requireSuperAdmin();
   const today = todayIst();
   const [people, profiles, runs] = await Promise.all([
-    db.staffUser.findMany({ where: { isActive: true }, select: { id: true, name: true, role: true, isSuperAdmin: true }, orderBy: { name: "asc" } }),
+    db.staffUser.findMany({ where: { isActive: true, id: { notIn: await nonEmployeeIds() } }, select: { id: true, name: true, role: true, isSuperAdmin: true }, orderBy: { name: "asc" } }),
     db.salaryProfile.findMany(),
     db.payrollRun.findMany({ orderBy: { month: "desc" }, include: { _count: { select: { payslips: true } } } }),
   ]);

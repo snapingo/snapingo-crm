@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { asDate, getAttendanceSettings, holidaySet } from "@/lib/attendanceData";
+import { asDate, getAttendanceSettings, holidaySet, nonEmployeeIds } from "@/lib/attendanceData";
 import { checkOffice, istDate, isWorkingDay, lateMinutes, officeProblemText, type LocationReading } from "@/lib/attendanceRules";
 import { minutesBetween } from "@/lib/breaks";
 
@@ -23,6 +23,8 @@ export async function checkIn(userId: string, reading: LocationReading | undefin
   const today = istDate(now);
   const user = await db.staffUser.findUnique({ where: { id: userId }, select: { isSuperAdmin: true, isActive: true } });
   if (!user?.isActive) return { ok: false, error: "Your account is not active." };
+
+  if ((await nonEmployeeIds()).includes(userId)) return { ok: false, error: "Attendance is not kept for your account." };
 
   const existing = await todaysAttendance(userId, now);
   if (existing && !existing.checkOutAt) return { ok: false, error: "You are already checked in today." };

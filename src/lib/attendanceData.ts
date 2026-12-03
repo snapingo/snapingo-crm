@@ -50,10 +50,15 @@ export async function countApprovalsPending(): Promise<number> {
 
 export const todayIst = () => istDate(new Date());
 
+/** Senior people who sign in to the CRM but are not employees. */
+export async function nonEmployeeIds(): Promise<string[]> {
+  return (await getAttendanceSettings()).nonEmployeeIds ?? [];
+}
+
 /** People whose attendance is watched: active staff and admins (Super Admins can check in but are not listed as absent). */
-export function trackedUsers() {
+export async function trackedUsers() {
   return db.staffUser.findMany({
-    where: { isActive: true, isSuperAdmin: false },
+    where: { isActive: true, isSuperAdmin: false, id: { notIn: await nonEmployeeIds() } },
     select: { id: true, name: true, role: true, jobRole: true },
     orderBy: { name: "asc" },
   });

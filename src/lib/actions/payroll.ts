@@ -1,5 +1,6 @@
 "use server";
 
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -55,7 +56,7 @@ export async function createRunAction(formData: FormData): Promise<FormState> {
   if (await db.payrollRun.findUnique({ where: { month } })) return { error: `${monthName(month)} already has a payroll run. Open it from the list.` };
 
   // Someone who starts mid-month is included; the days before their date are simply not paid.
-  const everyone = await db.salaryProfile.findMany({ where: { user: { isActive: true } }, include: { user: { select: { name: true } } } });
+  const everyone = await db.salaryProfile.findMany({ where: { user: { isActive: true, id: { notIn: await nonEmployeeIds() } } }, include: { user: { select: { name: true } } } });
   const usable = everyone.filter((p) => p.effectiveFrom.toISOString().slice(0, 7) <= month);
   if (usable.length === 0) return { error: "Nobody has a salary set for that month yet. Set salaries first." };
 

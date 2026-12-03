@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { autoCheckInPlan } from "@/lib/attendanceRules";
+import { nonEmployeeIds } from "@/lib/attendanceData";
 import { todaysAttendance } from "@/lib/attendanceCheckIn";
 import { getSignedInAt } from "@/lib/session";
 
@@ -17,6 +18,7 @@ export async function attendancePrompt(userId: string): Promise<AttendancePrompt
       getSignedInAt(),
       db.staffUser.findUnique({ where: { id: userId }, select: { isSuperAdmin: true } }),
     ]);
+    if ((await nonEmployeeIds()).includes(userId)) return null;
     return autoCheckInPlan(day, signedInAt) === "none" ? null : { anywhere: !!user?.isSuperAdmin };
   } catch {
     return null;
