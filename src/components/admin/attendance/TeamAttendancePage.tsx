@@ -10,15 +10,19 @@ import { daysBeyondBalance, formatDays, leftThisYear } from "@/lib/leaveBalance"
 import { fmtDay, fmtTime, monthRange, monthTitle, shiftMonth, statusLabel, statusStyle } from "./status";
 import { netWorkedMinutes, overAllowance, usedByType } from "@/lib/breaks";
 
+// One letter per day in the month grid. A day still to come, today before check-in, and days before tracking stay empty.
+const cell: Partial<Record<DayStatus, string>> = { present: "P", late: "L", half_day: "H", leave: "V", holiday: "O", weekly_off: "O", absent: "A" };
+const legend: [string, string, DayStatus][] = [["P", "Present", "present"], ["L", "Late", "late"], ["H", "Half day", "half_day"], ["V", "On leave", "leave"], ["O", "Off or holiday", "weekly_off"], ["A", "Absent", "absent"]];
+
 const methodText = { OFFICE_CHECK: "Office", REMOTE_APPROVED: "Approved outside", SELF_CHECK_IN: "Button" } as const;
 
 /** Super Admin's view: requests waiting, who is in today, and a month summary per person. */
 export default async function TeamAttendancePage({ searchParams }: { searchParams: Promise<{ d?: string; m?: string }> }) {
   const [, params] = await Promise.all([requireSuperAdmin(), searchParams]);
   const today = todayIst();
-  const date = params.d && isRealDate(params.d) && params.d <= today ? params.d : today;
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.m ?? "") && params.m! <= today.slice(0, 7) ? params.m! : today.slice(0, 7);
   const { from, to } = monthRange(month);
+  const date = params.d && isRealDate(params.d) && params.d <= today ? params.d : to < today ? to : today;
   await expireStaleRemoteRequests();
 
   const now = new Date();
@@ -70,6 +74,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
   const days = eachDay(from, to < today ? to : today);
   const summary = people.map((p) => {
     const counts: Record<string, number> = {};
+    const byDay = new Map<string, DayStatus>();
     let late = 0;
     for (const d of days) {
       const rec = recsByUser.get(p.id)?.get(d);
@@ -80,11 +85,13 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
         record: rec ? { lateMinutes: rec.lateMinutes, workedMinutes: netWorkedMinutes(rec, now) } : null,
       });
       counts[s] = (counts[s] ?? 0) + 1;
+      byDay.set(d, s);
       if (rec) late += rec.lateMinutes;
     }
-    return { person: p, counts, late };
+    return { person: p, counts, late, byDay };
   });
 
+  const monthDays = eachDay(from, to);
   const waiting = remote.length + leaves.length;
 
   return (
@@ -162,6 +169,75 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
 
       <section className="rounded-2xl border border-ink-100 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
+          <h2 className="font-heading text-base font-bold text-ink-900">{monthTitle(month)}, day by day</h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <Link href={`/super-admin/attendance?m=${shiftMonth(month, -1)}`} className="rounded-full border border-ink-200 px-3 py-1.5 text-ink-700 hover:border-brand-400">
+              Previous
+            </Link>
+            <form className="flex items-center gap-2" method="get">
+              <input key={month} type="month" name="m" defaultValue={month} max={today.slice(0, 7)} className="rounded-xl border border-ink-200 px-3 py-1.5" aria-label="Month" />
+              <button className="rounded-full border border-ink-200 px-3 py-1.5 text-ink-700 hover:border-brand-400">Show</button>
+            </form>
+            {month < today.slice(0, 7) && (
+              <Link href={`/super-admin/attendance?m=${shiftMonth(month, 1)}`} className="rounded-full border border-ink-200 px-3 py-1.5 text-ink-700 hover:border-brand-400">
+                Next
+              </Link>
+            )}
+          </div>
+        </div>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 border-b border-ink-100 px-5 py-3 text-xs text-ink-500">
+          {legend.map(([letter, label, status]) => (
+            <li key={letter} className="flex items-center gap-1.5">
+              <span className={`grid h-5 w-5 place-items-center rounded text-[11px] font-bold ${statusStyle[status]}`}>{letter}</span>
+              {label}
+            </li>
+          ))}
+          <li>Click a date or a letter to see that day&apos;s times.</li>
+        </ul>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead className="bg-ink-50 text-xs font-semibold text-ink-500">
+              <tr>
+                <th className="sticky left-0 z-10 bg-ink-50 px-5 py-2 text-left">Person</th>
+                {monthDays.map((d) => (
+                  <th key={d} className={`min-w-8 px-0.5 py-2 text-center ${d === date ? "bg-brand-100 text-brand-700" : ""}`}>
+                    {d <= today ? (
+                      <Link href={`/super-admin/attendance?m=${month}&d=${d}#day`} title={fmtDay(d)} className="block hover:text-brand-700">
+                        {Number(d.slice(8))}
+                      </Link>
+                    ) : (
+                      Number(d.slice(8))
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ink-100">
+              {summary.map(({ person, byDay }) => (
+                <tr key={person.id}>
+                  <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-5 py-1.5 font-medium text-ink-900">{person.name}</td>
+                  {monthDays.map((d) => {
+                    const status = byDay.get(d);
+                    const letter = status && cell[status];
+                    return (
+                      <td key={d} className="px-0.5 py-1 text-center">
+                        {status && letter ? (
+                          <Link href={`/super-admin/attendance?m=${month}&d=${d}#day`} title={`${person.name}, ${fmtDay(d)}: ${statusLabel[status]}`} className={`mx-auto grid h-7 w-7 place-items-center rounded text-xs font-bold ${statusStyle[status]}`}>
+                            {letter}
+                          </Link>
+                        ) : null}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="day" className="rounded-2xl border border-ink-100 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
           <h2 className="font-heading text-base font-bold text-ink-900">{date === today ? "Today" : fmtDay(date)}</h2>
           <form className="flex items-center gap-2 text-sm" method="get">
             <input type="hidden" name="m" value={month} />
@@ -217,16 +293,6 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
       <section className="rounded-2xl border border-ink-100 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
           <h2 className="font-heading text-base font-bold text-ink-900">{monthTitle(month)}, person by person</h2>
-          <div className="flex gap-2 text-sm font-semibold">
-            <Link href={`/super-admin/attendance?m=${shiftMonth(month, -1)}&d=${date}`} className="rounded-full border border-ink-200 px-3 py-1 text-ink-700 hover:border-brand-400">
-              Previous
-            </Link>
-            {month < today.slice(0, 7) && (
-              <Link href={`/super-admin/attendance?m=${shiftMonth(month, 1)}&d=${date}`} className="rounded-full border border-ink-200 px-3 py-1 text-ink-700 hover:border-brand-400">
-                Next
-              </Link>
-            )}
-          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[36rem] text-left text-sm">
