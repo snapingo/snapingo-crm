@@ -1,4 +1,4 @@
-import { autoCheckInPlan } from "./attendanceRules";
+import { autoCheckInPlan, locationNote } from "./attendanceRules";
 import { describe, expect, it } from "vitest";
 import {
   checkOffice,
@@ -129,5 +129,22 @@ describe("autoCheckInPlan", () => {
   });
   it("reopens the day after signing in again", () => {
     expect(autoCheckInPlan({ checkOutAt: out }, new Date("2026-12-04T09:00:00Z"))).toBe("reopen");
+  });
+});
+
+describe("location note on a check-in", () => {
+  const base = { id: "a1", method: "SELF_CHECK_IN", lat: 28.6, distanceM: null as number | null };
+  it("needs no flag for an office reading or an approved request", () => {
+    expect(locationNote({ ...base, method: "OFFICE_CHECK", distanceM: 20 })).toBeNull();
+    expect(locationNote({ ...base, method: "REMOTE_APPROVED", distanceM: 900 })).toBeNull();
+  });
+  it("says how far away, or why nothing is known", () => {
+    expect(locationNote({ ...base, distanceM: 420 })).toBe("420 m from the office");
+    expect(locationNote({ ...base, lat: null })).toBe("Location not shared");
+    expect(locationNote(base)).toBe("Office not confirmed");
+  });
+  it("leaves records written by hand alone", () => {
+    expect(locationNote({ ...base, id: "backfill-u-2026-12-01", lat: null })).toBeNull();
+    expect(locationNote({ ...base, id: "manual-u-2026-12-05", lat: null })).toBeNull();
   });
 });

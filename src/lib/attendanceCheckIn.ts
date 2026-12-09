@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { asDate, getAttendanceSettings, holidaySet, nonEmployeeIds } from "@/lib/attendanceData";
-import { checkOffice, istDate, isWorkingDay, lateMinutes, officeProblemText, type LocationReading } from "@/lib/attendanceRules";
+import { checkOffice, istDate, isWorkingDay, lateMinutes, type LocationReading } from "@/lib/attendanceRules";
 import { minutesBetween } from "@/lib/breaks";
 
 // The one place a day is started or reopened, used by the automatic check-in and the
@@ -14,8 +14,10 @@ export const todaysAttendance = (userId: string, now = new Date()) =>
   db.attendance.findUnique({ where: { userId_workDate: { userId, workDate: asDate(istDate(now)) } } });
 
 /**
- * At the office (inside the radius with a clear enough reading) or with an approved
- * work-from-outside request for today. A Super Admin may be anywhere. Reopening a day
+ * Always records the day. At the office (inside the radius with a clear enough reading)
+ * or with an approved work-from-outside request it is a clean check-in; otherwise it is
+ * recorded as a plain check-in that the Super Admin sees flagged. A Super Admin may be
+ * anywhere. Reopening a day
  * keeps the arrival time and late minutes, and counts the gap as time away.
  */
 export async function checkIn(userId: string, reading: LocationReading | undefined): Promise<CheckInResult> {
@@ -33,6 +35,11 @@ export async function checkIn(userId: string, reading: LocationReading | undefin
   let method: "OFFICE_CHECK" | "REMOTE_APPROVED" | "SELF_CHECK_IN" = "SELF_CHECK_IN";
   let distanceM: number | undefined;
 
+  // Location decides how the day is labelled, never whether it is recorded: a vague
+  // reading, a blocked browser or an office position nobody has saved yet must not leave
+  // a person unmarked. Anything but a confirmed office reading (or an approved request to
+  // work outside) is shown to the Super Admin as "outside / not confirmed" (see locationNote).
+  let flagged = false;
   if (!user.isSuperAdmin) {
     const office = { lat: settings.officeLat, lng: settings.officeLng, radiusM: settings.officeRadiusM, maxAccuracyM: settings.maxAccuracyM };
     const result = checkOffice(office, reading);
@@ -40,10 +47,10 @@ export async function checkIn(userId: string, reading: LocationReading | undefin
       method = "OFFICE_CHECK";
       distanceM = result.distanceM;
     } else {
-      const approved = await db.remoteSigninRequest.findFirst({ where: { userId, workDate: asDate(today), state: "APPROVED" }, select: { id: true } });
-      if (!approved) return { ok: false, error: officeProblemText(result, office) };
-      method = "REMOTE_APPROVED";
       distanceM = result.distanceM;
+      const approved = await db.remoteSigninRequest.findFirst({ where: { userId, workDate: asDate(today), state: "APPROVED" }, select: { id: true } });
+      if (approved) method = "REMOTE_APPROVED";
+      else flagged = true;
     }
   }
 
@@ -78,7 +85,8 @@ export async function checkIn(userId: string, reading: LocationReading | undefin
     if ((error as { code?: string }).code !== "P2002") throw error;
     return { ok: true, message: "Your attendance is marked." };
   }
-  return { ok: true, message: method === "REMOTE_APPROVED" ? "Attendance marked (approved work from outside)." : "Attendance marked." };
+  if (method === "REMOTE_APPROVED") return { ok: true, message: "Attendance marked (approved work from outside)." };
+  return { ok: true, message: flagged ? "Attendance marked. Your location could not be confirmed at the office, so your Super Admin will see it as outside." : "Attendance marked." };
 }
 
 /** Keeps the reason a check-in was refused, once a day per reason, so a Super Admin can see why someone is not marked. */

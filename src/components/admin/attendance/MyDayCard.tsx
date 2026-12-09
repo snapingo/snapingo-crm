@@ -59,8 +59,16 @@ export default function MyDayCard({ day }: { day: MyDay }) {
       }
     });
 
+  // A location that cannot be read does not stop the check-in; it is recorded without one.
   const checkIn = () =>
-    run(async () => checkInAction(day.anywhere ? new FormData() : positionForm(await readPosition())));
+    run(async () => {
+      if (day.anywhere) return checkInAction(new FormData());
+      const form = await readPosition().then(
+        (pos) => positionForm(pos),
+        (err) => positionForm(null, { problem: err instanceof Error ? err.message : "Could not read your location." }),
+      );
+      return checkInAction(form);
+    });
 
   const askApproval = () =>
     run(async () => {
@@ -198,7 +206,7 @@ export default function MyDayCard({ day }: { day: MyDay }) {
       )}
 
       {!day.anywhere && !day.officeSet && (
-        <p className="mt-3 text-sm text-amber-700">The office location is not set yet, so office check-in is off until a Super Admin sets it.</p>
+        <p className="mt-3 text-sm text-amber-700">The office location is not saved yet, so your location is not checked. Check in still marks your attendance.</p>
       )}
 
       {message && "error" in message && (

@@ -826,6 +826,21 @@ function CustomPackageFormBody({
       </Section>
 
       <Section title="Accommodation">
+        <div className="mb-8 border-b border-ink-100 pb-8">
+          <OffersEditor
+            rows={offerRows}
+            onChange={setOfferRows}
+            hotelCategories={hotelCategories}
+            hotelSuggestions={hotelSuggestions}
+            gstPercent={gstPercent}
+            packageTravellers={{
+              adults: Number(adults) || 0,
+              children: Number(children) || 0,
+              infants: Number(infants) || 0,
+            }}
+            showTravellers={showTravellerCount}
+          />
+        </div>
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3">
           <div>
             <label className={labelClass} htmlFor="rooms">Rooms</label>
@@ -877,22 +892,6 @@ function CustomPackageFormBody({
               { key: "nights", label: "Nights", type: "number" },
               { key: "days", label: "Days", type: "number" },
             ]}
-          />
-        </div>
-
-        <div className="mt-8 border-t border-ink-100 pt-6">
-          <OffersEditor
-            rows={offerRows}
-            onChange={setOfferRows}
-            hotelCategories={hotelCategories}
-            hotelSuggestions={hotelSuggestions}
-            gstPercent={gstPercent}
-            packageTravellers={{
-              adults: Number(adults) || 0,
-              children: Number(children) || 0,
-              infants: Number(infants) || 0,
-            }}
-            showTravellers={showTravellerCount}
           />
         </div>
       </Section>

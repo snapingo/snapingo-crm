@@ -11,6 +11,7 @@ import {
   decideRemoteAction,
   deleteHolidayAction,
   importHolidaysAction,
+  markPresentAction,
   requestLeaveAction,
   saveAssignmentSettingsAction,
   saveLoginRuleAction,
@@ -102,6 +103,19 @@ export function WithdrawLeave({ id }: { id: string }) {
 }
 
 /** Approve / Reject for a work-from-outside request or a leave request. */
+/** Super Admin: records a person present for a day they have no attendance for. */
+export function MarkPresentButton({ userId, date }: { userId: string; date: string }) {
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <button type="button" disabled={pending} onClick={() => run(() => markPresentAction(userId, date))} className="rounded-full border border-ink-200 px-3 py-1 text-xs font-semibold text-ink-700 hover:border-brand-400 disabled:opacity-50">
+        {pending ? "Saving..." : "Mark present"}
+      </button>
+      {state && "error" in state && <span className="text-xs text-red-600">{state.error}</span>}
+    </span>
+  );
+}
+
 export function DecisionButtons({ kind, id }: { kind: "remote" | "leave"; id: string }) {
   const { pending, state, run } = useRun();
   const decide = (d: "APPROVED" | "REJECTED") => run(() => (kind === "remote" ? decideRemoteAction(id, d) : decideLeaveAction(id, d)));

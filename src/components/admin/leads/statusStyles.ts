@@ -33,6 +33,7 @@ export const sourceLabels: Record<string, string> = {
   PACKAGE_INTEREST: "Package Interest",
   GENERAL_ENQUIRY: "General Enquiry",
   META_ADS: "Meta Ads (FB/Instagram)",
+  PURCHASED: "Purchased (added by hand)",
 };
 
 // The preset reasons staff choose from when adding a note. Order is the order

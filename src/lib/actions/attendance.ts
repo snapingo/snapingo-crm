@@ -98,6 +98,48 @@ export async function checkOutAction(): Promise<FormState> {
   return { success: "Checked out. See you tomorrow." };
 }
 
+/**
+ * A Super Admin marks someone present for a day with no record: a person who could not
+ * check in, or a day lost before check-ins stopped being refused. Written as a normal
+ * shift (or, for today, an open day), clearly labelled as hand-made in the audit log.
+ */
+export async function markPresentAction(userId: string, date: string): Promise<FormState> {
+  const session = await requireSuperAdmin();
+  const today = istDate(new Date());
+  if (!isRealDate(date) || date > today) return { error: "Choose a day that has started." };
+  const [person, settings, existing] = await Promise.all([
+    db.staffUser.findUnique({ where: { id: userId }, select: { name: true, isActive: true } }),
+    getAttendanceSettings(),
+    db.attendance.findUnique({ where: { userId_workDate: { userId, workDate: asDate(date) } }, select: { id: true } }),
+  ]);
+  if (!person?.isActive) return { error: "That account is not active." };
+  if ((settings.nonEmployeeIds ?? []).includes(userId)) return { error: "Attendance is not kept for that account." };
+  if (existing) return { error: `${person.name} already has attendance for that day.` };
+
+  const start = clockMinutes(settings.shiftStart) !== null ? settings.shiftStart! : "10:00";
+  const end = clockMinutes(settings.shiftEnd) !== null ? settings.shiftEnd! : "19:00";
+  try {
+    await db.attendance.create({
+      data: {
+        id: `manual-${userId}-${date}`,
+        userId,
+        workDate: asDate(date),
+        checkInAt: new Date(`${date}T${start}:00+05:30`),
+        checkOutAt: date === today ? null : new Date(`${date}T${end}:00+05:30`),
+        checkOutReason: date === today ? null : "manual",
+        lateMinutes: 0,
+        method: "SELF_CHECK_IN",
+      },
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code !== "P2002") throw error;
+    return { error: `${person.name} already has attendance for that day.` };
+  }
+  await audit(session, { action: "attendance.mark_present", entity: "staff", entityId: userId, summary: `Marked ${person.name} present for ${date}` });
+  refresh();
+  return { success: `${person.name} is marked present for ${date}.` };
+}
+
 // ----------------------------------------------------- work from outside
 
 /** Asks a Super Admin to let the person check in from outside the office today. Pressing it twice does not ask twice. */

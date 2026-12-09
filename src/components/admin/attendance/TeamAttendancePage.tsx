@@ -2,9 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/dal";
 import { asDate, approvedLeaveDays, expireStaleRemoteRequests, getAttendanceSettings, holidaySet, todayIst, trackedUsers, ymd } from "@/lib/attendanceData";
-import { dayStatus, eachDay, isRealDate, type DayStatus } from "@/lib/attendanceRules";
+import { dayStatus, eachDay, isRealDate, locationNote, type DayStatus } from "@/lib/attendanceRules";
 import { jobRoleLabels } from "@/lib/permissions";
-import { DecisionButtons } from "./Forms";
+import { DecisionButtons, MarkPresentButton } from "./Forms";
 import { leaveForYear } from "@/lib/leaveData";
 import { daysBeyondBalance, formatDays, leftThisYear } from "@/lib/leaveBalance";
 import { fmtDay, fmtTime, monthRange, monthTitle, shiftMonth, statusLabel, statusStyle } from "./status";
@@ -114,7 +114,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
       {(!settings.shiftStart || settings.officeLat === null) && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           {!settings.shiftStart && <p>The shift time is not set, so nobody is marked late. </p>}
-          {settings.officeLat === null && <p>The office location is not set, so nobody can check in from the office. </p>}
+          {settings.officeLat === null && <p>The office location is not saved, so check-ins cannot be confirmed at the office. They are still marked present. </p>}
           <Link href="/super-admin/attendance/settings" className="mt-1 inline-block font-semibold underline">
             Set them now
           </Link>
@@ -271,7 +271,9 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                   <td className="px-3 py-2">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusStyle[status]}`}>{status === "upcoming" ? "Not in yet" : statusLabel[status]}</span>
                   </td>
-                  <td className="px-3 py-2 text-ink-600">{rec ? fmtTime(rec.checkInAt) : "-"}</td>
+                  <td className="px-3 py-2 text-ink-600">
+                    {rec ? fmtTime(rec.checkInAt) : status === "leave" || status === "holiday" || status === "weekly_off" ? "-" : <MarkPresentButton userId={person.id} date={date} />}
+                  </td>
                   <td className="px-3 py-2 text-ink-600">{rec?.checkOutAt ? fmtTime(rec.checkOutAt) : "-"}</td>
                   <td className="px-3 py-2 text-ink-600">{rec && rec.lateMinutes > 0 ? `${rec.lateMinutes} min` : "-"}</td>
                   <td className={`px-3 py-2 ${overBreaks.length > 0 ? "font-semibold text-red-600" : "text-ink-600"}`}>
@@ -282,7 +284,10 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                       </span>
                     ))}
                   </td>
-                  <td className="px-3 py-2 text-ink-600">{rec ? methodText[rec.method] : "-"}</td>
+                  <td className="px-3 py-2 text-ink-600">
+                    {rec ? methodText[rec.method] : "-"}
+                    {rec && locationNote(rec) && <span className="block text-xs font-semibold text-amber-700">{locationNote(rec)}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

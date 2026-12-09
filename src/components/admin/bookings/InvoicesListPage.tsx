@@ -4,6 +4,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { formatRupees } from "@/lib/gst";
 import { getPaymentSummary } from "@/lib/tripStage";
 import AutoSearchInput from "@/components/admin/AutoSearchInput";
+import { getSession } from "@/lib/dal";
+import { canEditInvoice } from "@/lib/invoiceAccess";
 import Pagination, { PAGE_SIZE } from "@/components/admin/Pagination";
 
 const fmtDate = (d: Date | null) =>
@@ -28,6 +30,8 @@ export default async function InvoicesListPage({
   const q = params.q?.trim();
   const page = Math.max(1, Number(params.page) || 1);
 
+  const userId = (await getSession())?.userId ?? "";
+
   const contains = { contains: q ?? "", mode: "insensitive" as const };
   const where: Prisma.BookingWhereInput = q
     ? {
@@ -49,7 +53,7 @@ export default async function InvoicesListPage({
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { payments: true, invoice: { select: { id: true, invoiceNumber: true } } },
+      include: { payments: true, invoice: { select: { id: true, invoiceNumber: true, createdById: true, createdBy: { select: { name: true } } } } },
     }),
   ]);
 
@@ -118,16 +122,22 @@ export default async function InvoicesListPage({
                           View
                         </Link>
                       ) : null}
-                      <Link
-                        href={`${basePath}/bookings/${booking.id}/invoice/edit`}
-                        className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                          booking.invoice
-                            ? "border border-ink-200 text-ink-700 hover:border-brand-300 hover:text-brand-600"
-                            : "bg-brand-600 text-white hover:bg-brand-700"
-                        }`}
-                      >
-                        {booking.invoice ? "Edit" : "Create Invoice"}
-                      </Link>
+                      {canEditInvoice(userId, booking.invoice) ? (
+                        <Link
+                          href={`${basePath}/bookings/${booking.id}/invoice/edit`}
+                          className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                            booking.invoice
+                              ? "border border-ink-200 text-ink-700 hover:border-brand-300 hover:text-brand-600"
+                              : "bg-brand-600 text-white hover:bg-brand-700"
+                          }`}
+                        >
+                          {booking.invoice ? "Edit" : "Create Invoice"}
+                        </Link>
+                      ) : (
+                        <span className="whitespace-nowrap text-xs text-ink-500" title="Only the person who created an invoice can edit it">
+                          By {booking.invoice?.createdBy.name}
+                        </span>
+                      )}
                     </div>
                   </td>
                 </tr>

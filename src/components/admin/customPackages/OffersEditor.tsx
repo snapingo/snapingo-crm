@@ -140,17 +140,17 @@ export default function OffersEditor({
       <input type="hidden" name="offers" value={JSON.stringify(rows.map(toPosted))} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-heading text-lg font-extrabold text-ink-900">Hotel offers</h3>
+        <h3 className="font-heading text-lg font-extrabold text-ink-900">Accommodation options</h3>
         {rows.length > 0 && (
           <button
             type="button"
             onClick={addOffer}
             disabled={full}
-            title={full ? `At most ${MAX_OFFERS} offers` : undefined}
+            title={full ? `At most ${MAX_OFFERS} accommodations` : undefined}
             className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
-            Add offer
+            Add accommodation
           </button>
         )}
       </div>
@@ -160,14 +160,14 @@ export default function OffersEditor({
           <span className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-500 ring-1 ring-ink-200">
             <Tag className="h-5 w-5" aria-hidden />
           </span>
-          <p className="max-w-sm text-sm text-ink-600">No offers on this package yet. Add one for each hotel category you want to offer.</p>
+          <p className="max-w-sm text-sm text-ink-600">No accommodation added yet. Add one for each stay you want to show the customer, for example a 3-star and a 4-star.</p>
           <button
             type="button"
             onClick={addOffer}
             className="flex items-center gap-1.5 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
           >
             <Plus className="h-4 w-4" />
-            Add offer
+            Add accommodation
           </button>
         </div>
       ) : (
@@ -212,7 +212,7 @@ export default function OffersEditor({
                           />
                         </div>
                         <div>
-                          <label className={labelClass}>Offer name (optional)</label>
+                          <label className={labelClass}>Name (optional)</label>
                           <input
                             value={row.title}
                             onChange={(e) => update(index, { title: e.target.value })}

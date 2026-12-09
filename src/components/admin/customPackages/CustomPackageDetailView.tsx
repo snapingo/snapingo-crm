@@ -7,6 +7,8 @@ import { canEditCustomPackage } from "@/lib/customPackageAccess";
 import RestoreButton from "@/components/admin/RestoreButton";
 import AddPackageButton from "@/components/admin/customPackages/AddPackageButton";
 import DeletePackageButton from "@/components/admin/customPackages/DeletePackageButton";
+import PackageNoteForm from "@/components/admin/customPackages/PackageNoteForm";
+import { reportError } from "@/lib/logger";
 import OfferCard from "@/components/admin/customPackages/OfferCard";
 import { offersWithGst, packageAmountText, parseOffers } from "@/lib/offers";
 import { MAX_PACKAGES_PER_TRIP, packageLabel } from "@/lib/tripPackages";
@@ -62,6 +64,14 @@ export default async function CustomPackageDetailView({
   // still open it from the Deleted view to check it before restoring.
   if (!quotation || (quotation.deletedAt && session?.role !== "ADMIN")) notFound();
   const canEdit = canEditCustomPackage(session, quotation.createdById);
+  const canAddNote = await canUseStaffFeature("customPackages");
+  // Notes live in a table added separately; if it is not there yet the page still opens, without notes.
+  const noteLog = await db.customPackageNote
+    .findMany({ where: { customPackageId: quotation.id }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { name: true } } } })
+    .catch((error) => {
+      reportError("custom-package.notes-read", error);
+      return null;
+    });
 
   // A booking made from this quotation shares its Trip ID, so once it exists
   // the Convert button becomes a link to it.
@@ -326,7 +336,7 @@ export default async function CustomPackageDetailView({
         )}
 
         {offers.length > 0 && (
-          <Section title="Hotel offers">
+          <Section title="Accommodation options">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {offers.map((offer, i) => (
                 <OfferCard
@@ -412,9 +422,24 @@ export default async function CustomPackageDetailView({
           )}
         </Section>
 
-        {quotation.notes && (
-          <Section title="Internal notes">
-            <p className="whitespace-pre-line text-sm text-ink-700">{quotation.notes}</p>
+        {(quotation.notes || noteLog || !quotation.deletedAt) && (
+          <Section title="Notes">
+            <p className="mb-3 text-xs text-ink-500">Internal, for the team. Never printed on the customer&apos;s PDF.</p>
+            {quotation.notes && <p className="whitespace-pre-line rounded-xl bg-ink-50/70 px-4 py-3 text-sm text-ink-700">{quotation.notes}</p>}
+            {noteLog && noteLog.length > 0 && (
+              <ul className="mt-3 space-y-3">
+                {noteLog.map((n) => (
+                  <li key={n.id} className="rounded-xl border border-ink-100 px-4 py-3">
+                    <p className="whitespace-pre-line text-sm text-ink-800">{n.body}</p>
+                    <p className="mt-1 text-xs text-ink-500">
+                      {n.createdBy.name} · {fmtDate(n.createdAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!quotation.notes && noteLog?.length === 0 && <p className="text-sm text-ink-500">No notes yet.</p>}
+            {noteLog && !quotation.deletedAt && canAddNote && <PackageNoteForm packageId={quotation.id} />}
           </Section>
         )}
 

@@ -75,6 +75,7 @@ model StaffUser {
   bookings            Booking[]             @relation("BookingCreatedBy")
   deletedBookings     Booking[]             @relation("BookingDeletedBy")
   customPackages      CustomPackage[]       @relation("CustomPackageCreatedBy")
+  customPackageNotes  CustomPackageNote[]   @relation("CustomPackageNoteBy")
   deletedPackages     CustomPackage[]       @relation("CustomPackageDeletedBy")
   invoices            Invoice[]             @relation("InvoiceCreatedBy")
   vouchers            BookingVoucher[]      @relation("VoucherUploadedBy")
@@ -112,6 +113,8 @@ enum LeadSource {
   PACKAGE_INTEREST
   GENERAL_ENQUIRY
   META_ADS
+  // Entered by hand from the CRM ("Add lead"): leads the team buys or gets by phone.
+  PURCHASED
 }
 
 // ASSIGNED sits between NEW and CONTACTED on purpose: the client's rule is
@@ -673,6 +676,8 @@ model CustomPackage {
 
   days  CustomPackageDay[]
   stays CustomPackageStay[]
+  // Internal notes added over time by anyone who can see the quotation (see CustomPackageNote).
+  noteLog CustomPackageNote[]
 
   createdBy   StaffUser @relation("CustomPackageCreatedBy", fields: [createdById], references: [id])
   createdById String
@@ -693,6 +698,21 @@ model CustomPackage {
   @@index([createdAt])
   @@index([createdById])
   @@index([deletedAt])
+}
+
+// Internal notes on a quotation, added from its page by anyone with the Customized
+// Packages feature - including people who may not edit it. Never printed on the PDF.
+// The older single `notes` field on CustomPackage (edited with the form) is kept as is.
+model CustomPackageNote {
+  id              String        @id @default(cuid())
+  customPackage   CustomPackage @relation(fields: [customPackageId], references: [id], onDelete: Cascade)
+  customPackageId String
+  body            String
+  createdBy       StaffUser     @relation("CustomPackageNoteBy", fields: [createdById], references: [id])
+  createdById     String
+  createdAt       DateTime      @default(now())
+
+  @@index([customPackageId, createdAt])
 }
 
 model CustomPackageDay {

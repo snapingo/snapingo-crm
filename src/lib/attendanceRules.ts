@@ -64,6 +64,17 @@ export function officeProblemText(r: Extract<OfficeResult, { ok: false }>, offic
   }
 }
 
+/**
+ * Why a check-in is flagged for the Super Admin, or null when it needs no flag. Only a plain
+ * check-in qualifies (an office reading or an approved request is clean), and not the
+ * records a Super Admin wrote by hand ("backfill-" / "manual-").
+ */
+export function locationNote(rec: { id: string; method: string; lat: number | null; distanceM: number | null }): string | null {
+  if (rec.method !== "SELF_CHECK_IN" || rec.id.startsWith("backfill-") || rec.id.startsWith("manual-")) return null;
+  if (rec.distanceM !== null) return `${rec.distanceM} m from the office`;
+  return rec.lat === null ? "Location not shared" : "Office not confirmed";
+}
+
 /** Minutes after midnight, India time. */
 export function istMinutesOfDay(instant: Date): number {
   const t = new Date(instant.getTime() + IST_OFFSET_MS);

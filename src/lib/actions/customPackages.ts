@@ -13,6 +13,7 @@ import { getGstPercent } from "@/lib/settings";
 import { priceLinesGst, priceLinesTotal } from "@/lib/priceLines";
 import { formatDuration } from "@/lib/durationHelpers";
 import { audit } from "@/lib/audit";
+import { reportError } from "@/lib/logger";
 
 // `savedPath` instead of a server-side redirect: the form keeps a browser
 // draft and must only drop it once the save has really gone through, which
@@ -278,4 +279,28 @@ export async function restoreCustomPackageAction(id: string): Promise<void> {
   await db.customPackage.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
   await audit(session, { action: "quotation.restore", entity: "quotation", entityId: id, summary: "Restored an archived quotation" });
   for (const panel of ["/admin", "/staff"]) revalidatePath(`${panel}/custom-packages`);
+}
+
+export type NoteState = { error: string } | { success: string } | undefined;
+
+/** Adds an internal note to a quotation. Anyone with the feature may, even without edit rights; it is never printed. */
+export async function addCustomPackageNoteAction(packageId: string, _prev: NoteState, formData: FormData): Promise<NoteState> {
+  const session = await requireStaffFeature("customPackages");
+  const body = String(formData.get("body") ?? "").trim();
+  if (!body) return { error: "Write something before saving the note." };
+  if (body.length > 2000) return { error: "Keep the note under 2000 characters." };
+
+  const quotation = await db.customPackage.findFirst({ where: { id: packageId, deletedAt: null }, select: { id: true, tripId: true, packageNumber: true } });
+  if (!quotation) return { error: "That package no longer exists." };
+
+  try {
+    await db.customPackageNote.create({ data: { customPackageId: packageId, body, createdById: session.userId } });
+  } catch (error) {
+    reportError("custom-package.note", error);
+    return { error: "The note could not be saved. Try again in a moment." };
+  }
+  await audit(session, { action: "custom_package.note", entity: "custom_package", entityId: packageId, summary: `Added a note to package ${quotation.tripId}` });
+  const basePath = await currentPanel(session);
+  revalidatePath(`${basePath}/custom-packages/${packageId}`);
+  return { success: "Note added." };
 }

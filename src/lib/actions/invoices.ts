@@ -11,6 +11,7 @@ import {
   invoiceSchema,
 } from "@/lib/validation/invoice";
 import { audit } from "@/lib/audit";
+import { canEditInvoice, invoiceLockedText } from "@/lib/invoiceAccess";
 
 export type FormState = { error: string } | undefined;
 
@@ -43,9 +44,11 @@ export async function saveInvoiceAction(
 
   const booking = await db.booking.findFirst({
     where: { id: bookingId, deletedAt: null },
-    select: { id: true, tripId: true, totalAmount: true, taxAmount: true, invoice: { select: { id: true } } },
+    select: { id: true, tripId: true, totalAmount: true, taxAmount: true, invoice: { select: { id: true, createdById: true, createdBy: { select: { name: true } } } } },
   });
   if (!booking) return { error: "That booking no longer exists." };
+  // Enforced here, not only by hiding the button: anyone can see an invoice, only its creator may change it.
+  if (!canEditInvoice(session.userId, booking.invoice)) return { error: invoiceLockedText(booking.invoice?.createdBy.name) };
 
   const rowIssue = findInstallmentIssue(installments);
   if (rowIssue) return { error: rowIssue.message };
@@ -62,24 +65,31 @@ export async function saveInvoiceAction(
     amount: row.amount,
   }));
 
-  await db.invoice.upsert({
-    where: { bookingId },
-    create: {
-      bookingId,
-      invoiceNumber: invoiceNumberFor(booking.tripId, booking.id),
-      ...billing,
-      totalAmount: expectedTotal,
-      createdById: session.userId,
-      installments: { create: rows },
-    },
-    update: {
-      ...billing,
-      totalAmount: expectedTotal,
-      // Replaced wholesale rather than diffed: installments have no identity
-      // of their own beyond their order in the plan.
-      installments: { deleteMany: {}, create: rows },
-    },
+  // The creator check is repeated inside the write so two people saving at once cannot slip past it.
+  const saved = await db.$transaction(async (tx) => {
+    const current = await tx.invoice.findUnique({ where: { bookingId }, select: { createdById: true } });
+    if (!canEditInvoice(session.userId, current)) return false;
+    await tx.invoice.upsert({
+      where: { bookingId },
+      create: {
+        bookingId,
+        invoiceNumber: invoiceNumberFor(booking.tripId, booking.id),
+        ...billing,
+        totalAmount: expectedTotal,
+        createdById: session.userId,
+        installments: { create: rows },
+      },
+      update: {
+        ...billing,
+        totalAmount: expectedTotal,
+        // Replaced wholesale rather than diffed: installments have no identity
+        // of their own beyond their order in the plan.
+        installments: { deleteMany: {}, create: rows },
+      },
+    });
+    return true;
   });
+  if (!saved) return { error: invoiceLockedText(undefined) };
 
   await audit(session, { action: "invoice.save", entity: "booking", entityId: bookingId, summary: `Saved the invoice for booking ${booking.tripId ?? bookingId}` });
   const basePath = await currentPanel(session);

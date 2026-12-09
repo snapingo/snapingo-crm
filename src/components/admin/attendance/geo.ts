@@ -14,7 +14,7 @@ export function readPosition(): Promise<{ lat: number; lng: number; accuracy: nu
                 : "Could not read your location. Turn on GPS and try again.",
           ),
         ),
-      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
     );
   });
 }
